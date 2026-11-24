@@ -1,0 +1,380 @@
+--- expected/test/functional/rpcv2json.spec.ts
++++ actual/test/functional/rpcv2json.spec.ts
+@@ -901,12 +901,7 @@
+ 
+     expect(r.body, `Body was undefined.`).toBeDefined();
+     const utf8Encoder = client.config.utf8Encoder;
+-    const bodyString = `{
+-        \"shape\": {
+-            \"type\": \"circle\",
+-            \"radius\": 5
+-        }
+-    }`;
++    const bodyString = "{\n    \"shape\": {\n        \"type\": \"circle\",\n        \"radius\": 5\n    }\n}";
+     const unequalParts: any = compareEquivalentJsonBodies(bodyString, r.body.toString());
+     expect(unequalParts).toBeUndefined();
+   }
+@@ -955,13 +950,7 @@
+ 
+     expect(r.body, `Body was undefined.`).toBeDefined();
+     const utf8Encoder = client.config.utf8Encoder;
+-    const bodyString = `{
+-        \"shape\": {
+-            \"type\": \"rectangle\",
+-            \"width\": 3,
+-            \"height\": 4
+-        }
+-    }`;
++    const bodyString = "{\n    \"shape\": {\n        \"type\": \"rectangle\",\n        \"width\": 3,\n        \"height\": 4\n    }\n}";
+     const unequalParts: any = compareEquivalentJsonBodies(bodyString, r.body.toString());
+     expect(unequalParts).toBeUndefined();
+   }
+@@ -1009,12 +998,7 @@
+ 
+     expect(r.body, `Body was undefined.`).toBeDefined();
+     const utf8Encoder = client.config.utf8Encoder;
+-    const bodyString = `{
+-        \"defaultShape\": {
+-            \"__type\": \"circle\",
+-            \"radius\": 5
+-        }
+-    }`;
++    const bodyString = "{\n    \"defaultShape\": {\n        \"__type\": \"circle\",\n        \"radius\": 5\n    }\n}";
+     const unequalParts: any = compareEquivalentJsonBodies(bodyString, r.body.toString());
+     expect(unequalParts).toBeUndefined();
+   }
+@@ -1067,15 +1051,7 @@
+ 
+     expect(r.body, `Body was undefined.`).toBeDefined();
+     const utf8Encoder = client.config.utf8Encoder;
+-    const bodyString = `{
+-        \"shape\": {
+-            \"type\": \"frame\",
+-            \"content\": {
+-                \"type\": \"circle\",
+-                \"radius\": 5
+-            }
+-        }
+-    }`;
++    const bodyString = "{\n    \"shape\": {\n        \"type\": \"frame\",\n        \"content\": {\n            \"type\": \"circle\",\n            \"radius\": 5\n        }\n    }\n}";
+     const unequalParts: any = compareEquivalentJsonBodies(bodyString, r.body.toString());
+     expect(unequalParts).toBeUndefined();
+   }
+@@ -1131,19 +1107,7 @@
+ 
+     expect(r.body, `Body was undefined.`).toBeDefined();
+     const utf8Encoder = client.config.utf8Encoder;
+-    const bodyString = `{
+-        \"shapes\": [
+-            {
+-                \"type\": \"circle\",
+-                \"radius\": 5
+-            },
+-            {
+-                \"type\": \"rectangle\",
+-                \"width\": 3,
+-                \"height\": 4
+-            }
+-        ]
+-    }`;
++    const bodyString = "{\n    \"shapes\": [\n        {\n            \"type\": \"circle\",\n            \"radius\": 5\n        },\n        {\n            \"type\": \"rectangle\",\n            \"width\": 3,\n            \"height\": 4\n        }\n    ]\n}";
+     const unequalParts: any = compareEquivalentJsonBodies(bodyString, r.body.toString());
+     expect(unequalParts).toBeUndefined();
+   }
+@@ -1193,14 +1157,7 @@
+ 
+     expect(r.body, `Body was undefined.`).toBeDefined();
+     const utf8Encoder = client.config.utf8Encoder;
+-    const bodyString = `{
+-        \"shape\": {
+-            \"type\": \"labeled\",
+-            \"label\": {
+-                \"text\": \"hello\"
+-            }
+-        }
+-    }`;
++    const bodyString = "{\n    \"shape\": {\n        \"type\": \"labeled\",\n        \"label\": {\n            \"text\": \"hello\"\n        }\n    }\n}";
+     const unequalParts: any = compareEquivalentJsonBodies(bodyString, r.body.toString());
+     expect(unequalParts).toBeUndefined();
+   }
+@@ -1220,13 +1177,7 @@
+         "smithy-protocol": "rpc-v2-json",
+         "content-type": "application/json",
+       },
+-      `{
+-          "shape": {
+-              "type": "rectangle",
+-              "width": 3,
+-              "height": 4
+-          }
+-      }`
++      "{\n    \"shape\": {\n        \"type\": \"rectangle\",\n        \"width\": 3,\n        \"height\": 4\n    }\n}"
+     ),
+   });
+ 
+@@ -1278,13 +1229,7 @@
+         "smithy-protocol": "rpc-v2-json",
+         "content-type": "application/json",
+       },
+-      `{
+-          "shape": {
+-              "width": 3,
+-              "height": 4,
+-              "type": "rectangle"
+-          }
+-      }`
++      "{\n    \"shape\": {\n        \"width\": 3,\n        \"height\": 4,\n        \"type\": \"rectangle\"\n    }\n}"
+     ),
+   });
+ 
+@@ -1336,13 +1281,7 @@
+         "smithy-protocol": "rpc-v2-json",
+         "content-type": "application/json",
+       },
+-      `{
+-          "shape": {
+-              "width": 3,
+-              "type": "rectangle",
+-              "height": 4
+-          }
+-      }`
++      "{\n    \"shape\": {\n        \"width\": 3,\n        \"type\": \"rectangle\",\n        \"height\": 4\n    }\n}"
+     ),
+   });
+ 
+@@ -1394,12 +1333,7 @@
+         "smithy-protocol": "rpc-v2-json",
+         "content-type": "application/json",
+       },
+-      `{
+-          "defaultShape": {
+-              "__type": "circle",
+-              "radius": 5
+-          }
+-      }`
++      "{\n    \"defaultShape\": {\n        \"__type\": \"circle\",\n        \"radius\": 5\n    }\n}"
+     ),
+   });
+ 
+@@ -1450,15 +1384,7 @@
+         "smithy-protocol": "rpc-v2-json",
+         "content-type": "application/json",
+       },
+-      `{
+-          "shape": {
+-              "content": {
+-                  "radius": 5,
+-                  "type": "circle"
+-              },
+-              "type": "frame"
+-          }
+-      }`
++      "{\n    \"shape\": {\n        \"content\": {\n            \"radius\": 5,\n            \"type\": \"circle\"\n        },\n        \"type\": \"frame\"\n    }\n}"
+     ),
+   });
+ 
+@@ -1514,14 +1440,7 @@
+         "smithy-protocol": "rpc-v2-json",
+         "content-type": "application/json",
+       },
+-      `{
+-          "shape": {
+-              "type": "circle",
+-              "__type": "rectangle",
+-              "radius": 5,
+-              "unknown": "ignored"
+-          }
+-      }`
++      "{\n    \"shape\": {\n        \"type\": \"circle\",\n        \"__type\": \"rectangle\",\n        \"radius\": 5,\n        \"unknown\": \"ignored\"\n    }\n}"
+     ),
+   });
+ 
+@@ -1572,19 +1491,7 @@
+         "smithy-protocol": "rpc-v2-json",
+         "content-type": "application/json",
+       },
+-      `{
+-          "shapes": [
+-              {
+-                  "type": "circle",
+-                  "radius": 5
+-              },
+-              {
+-                  "width": 3,
+-                  "height": 4,
+-                  "type": "rectangle"
+-              }
+-          ]
+-      }`
++      "{\n    \"shapes\": [\n        {\n            \"type\": \"circle\",\n            \"radius\": 5\n        },\n        {\n            \"width\": 3,\n            \"height\": 4,\n            \"type\": \"rectangle\"\n        }\n    ]\n}"
+     ),
+   });
+ 
+@@ -1643,14 +1550,7 @@
+         "smithy-protocol": "rpc-v2-json",
+         "content-type": "application/json",
+       },
+-      `{
+-          "shape": {
+-              "type": "labeled",
+-              "label": {
+-                  "text": "hello"
+-              }
+-          }
+-      }`
++      "{\n    \"shape\": {\n        \"type\": \"labeled\",\n        \"label\": {\n            \"text\": \"hello\"\n        }\n    }\n}"
+     ),
+   });
+ 
+@@ -1843,9 +1743,9 @@
+ });
+ 
+ /**
+- * Parses simple RpcV2 JSON errors
++ * Parses a complex error with no message member
+  */
+-it("RpcV2JsonResponseInvalidGreetingError:Error:GreetingWithErrors", async () => {
++it("RpcV2JsonResponseComplexError:Error:GreetingWithErrors", async () => {
+   const client = new RpcV2JsonProtocolClient({
+     ...clientParams,
+     requestHandler: new ResponseDeserializationTestHandler(
+@@ -1855,7 +1755,7 @@
+         "smithy-protocol": "rpc-v2-json",
+         "content-type": "application/json",
+       },
+-      "{\n    \"__type\": \"smithy.protocoltests.rpcv2Json#InvalidGreeting\",\n    \"Message\": \"Hi\"\n}"
++      "{\n    \"__type\": \"smithy.protocoltests.rpcv2Json#ComplexError\",\n    \"TopLevel\": \"Top level\",\n    \"Nested\": {\n        \"Foo\": \"bar\"\n    }\n}"
+     ),
+   });
+ 
+@@ -1865,16 +1765,19 @@
+   try {
+     await client.send(command);
+   } catch (err) {
+-    if (err.name !== "InvalidGreeting") {
++    if (err.name !== "ComplexError") {
+       console.log(err);
+-      fail(`Expected a InvalidGreeting to be thrown, got ${err.name} instead`);
++      fail(`Expected a ComplexError to be thrown, got ${err.name} instead`);
+       return;
+     }
+     const r: any = err;
+     expect(r.$metadata.httpStatusCode).toBe(400);
+     const paramsToValidate: any = [
+       {
+-        message: "Hi",
++        TopLevel: "Top level",
++        Nested: {
++          Foo: "bar",
++        },
+       },
+     ][0];
+     Object.keys(paramsToValidate).forEach((param) => {
+@@ -1893,10 +1796,7 @@
+   fail("Expected an exception to be thrown from response");
+ });
+ 
+-/**
+- * Parses a complex error with no message member
+- */
+-it("RpcV2JsonResponseComplexError:Error:GreetingWithErrors", async () => {
++it("RpcV2JsonResponseEmptyComplexError:Error:GreetingWithErrors", async () => {
+   const client = new RpcV2JsonProtocolClient({
+     ...clientParams,
+     requestHandler: new ResponseDeserializationTestHandler(
+@@ -1906,7 +1806,7 @@
+         "smithy-protocol": "rpc-v2-json",
+         "content-type": "application/json",
+       },
+-      "{\n    \"__type\": \"smithy.protocoltests.rpcv2Json#ComplexError\",\n    \"TopLevel\": \"Top level\",\n    \"Nested\": {\n        \"Foo\": \"bar\"\n    }\n}"
++      "{\n    \"__type\": \"smithy.protocoltests.rpcv2Json#ComplexError\"\n}"
+     ),
+   });
+ 
+@@ -1923,31 +1823,15 @@
+     }
+     const r: any = err;
+     expect(r.$metadata.httpStatusCode).toBe(400);
+-    const paramsToValidate: any = [
+-      {
+-        TopLevel: "Top level",
+-        Nested: {
+-          Foo: "bar",
+-        },
+-      },
+-    ][0];
+-    Object.keys(paramsToValidate).forEach((param) => {
+-      expect(
+-        r[param],
+-        `The output field ${param} should have been defined in ${JSON.stringify(
+-          r,
+-          (_, v) => (typeof v === "bigint" ? v.toString() : v),
+-          2
+-        )}`
+-      ).toBeDefined();
+-      expect(equivalentContents(paramsToValidate[param], r[param])).toBe(true);
+-    });
+     return;
+   }
+   fail("Expected an exception to be thrown from response");
+ });
+ 
+-it("RpcV2JsonResponseEmptyComplexError:Error:GreetingWithErrors", async () => {
++/**
++ * Parses simple RpcV2 JSON errors
++ */
++it("RpcV2JsonResponseInvalidGreetingError:Error:GreetingWithErrors", async () => {
+   const client = new RpcV2JsonProtocolClient({
+     ...clientParams,
+     requestHandler: new ResponseDeserializationTestHandler(
+@@ -1957,7 +1841,7 @@
+         "smithy-protocol": "rpc-v2-json",
+         "content-type": "application/json",
+       },
+-      "{\n    \"__type\": \"smithy.protocoltests.rpcv2Json#ComplexError\"\n}"
++      "{\n    \"__type\": \"smithy.protocoltests.rpcv2Json#InvalidGreeting\",\n    \"Message\": \"Hi\"\n}"
+     ),
+   });
+ 
+@@ -1967,13 +1851,29 @@
+   try {
+     await client.send(command);
+   } catch (err) {
+-    if (err.name !== "ComplexError") {
++    if (err.name !== "InvalidGreeting") {
+       console.log(err);
+-      fail(`Expected a ComplexError to be thrown, got ${err.name} instead`);
++      fail(`Expected a InvalidGreeting to be thrown, got ${err.name} instead`);
+       return;
+     }
+     const r: any = err;
+     expect(r.$metadata.httpStatusCode).toBe(400);
++    const paramsToValidate: any = [
++      {
++        message: "Hi",
++      },
++    ][0];
++    Object.keys(paramsToValidate).forEach((param) => {
++      expect(
++        r[param],
++        `The output field ${param} should have been defined in ${JSON.stringify(
++          r,
++          (_, v) => (typeof v === "bigint" ? v.toString() : v),
++          2
++        )}`
++      ).toBeDefined();
++      expect(equivalentContents(paramsToValidate[param], r[param])).toBe(true);
++    });
+     return;
+   }
+   fail("Expected an exception to be thrown from response");
+@@ -2310,8 +2210,7 @@
+ });
+ 
+ /**
+- * Typically, non top-level members would have defaults filled in, but if they have the clientOptional trait, the defaults should be
+- * ignored.
++ * Typically, non top-level members would have defaults filled in, but if they have the clientOptional trait, the defaults should be ignored.
+  */
+ it.skip("RpcV2JsonRequestClientIgnoresNonTopLevelDefaultsOnMembersWithClientOptional:Request", async () => {
+   const client = new RpcV2JsonProtocolClient({
