@@ -106,25 +106,42 @@ describe("NodeHttpHandler", () => {
         expect(vi.mocked(hRequest as any).mock.calls[0][0]?.agent.maxSockets).toEqual(50);
       });
 
-      it("passes the Node global proxy environment to owned agents", async () => {
+      it.each([
+        ["inherit", false],
+        ["inherit", true],
+        ["override", false],
+        ["override", true],
+        ["disable", false],
+        ["disable", true],
+      ] as const)("supports %s proxy configuration with expectContinue=%s", async (mode, expectContinue) => {
         const httpAgentOptions = (http.globalAgent as any).options;
         const httpsAgentOptions = (https.globalAgent as any).options;
         const previousHttpProxyEnv = httpAgentOptions.proxyEnv;
         const previousHttpsProxyEnv = httpsAgentOptions.proxyEnv;
         const httpProxyEnv = { HTTP_PROXY: "http://proxy.example" };
         const httpsProxyEnv = { HTTPS_PROXY: "http://proxy.example" };
+        const customHttpProxyEnv = { HTTP_PROXY: "http://custom-proxy.example" };
+        const customHttpsProxyEnv = { HTTPS_PROXY: "http://custom-proxy.example" };
+        const httpAgent = { keepAlive: true, proxyEnv: mode === "override" ? customHttpProxyEnv : undefined };
+        const httpsAgent = { keepAlive: true, proxyEnv: mode === "override" ? customHttpsProxyEnv : undefined };
 
         httpAgentOptions.proxyEnv = httpProxyEnv;
         httpsAgentOptions.proxyEnv = httpsProxyEnv;
+        const nodeHttpHandler = new NodeHttpHandler(mode === "inherit" ? undefined : { httpAgent, httpsAgent });
 
         try {
-          const nodeHttpHandler = new NodeHttpHandler();
-          await nodeHttpHandler.handle({ protocol: "http:", hostname: "[host]", path: "/" } as any);
-          await nodeHttpHandler.handle({ protocol: "https:", hostname: "[host]", path: "/" } as any);
+          const headers = expectContinue ? { expect: "100-continue" } : {};
+          await nodeHttpHandler.handle({ protocol: "http:", hostname: "[host]", path: "/", headers } as any);
+          await nodeHttpHandler.handle({ protocol: "https:", hostname: "[host]", path: "/", headers } as any);
 
-          expect((vi.mocked(hRequest as any).mock.calls[0][0]?.agent as any)?.options?.proxyEnv).toBe(httpProxyEnv);
-          expect((vi.mocked(hsRequest as any).mock.calls[0][0]?.agent as any)?.options?.proxyEnv).toBe(httpsProxyEnv);
+          expect((vi.mocked(hRequest as any).mock.calls[0][0]?.agent as any)?.options?.proxyEnv).toBe(
+            mode === "inherit" ? httpProxyEnv : httpAgent.proxyEnv
+          );
+          expect((vi.mocked(hsRequest as any).mock.calls[0][0]?.agent as any)?.options?.proxyEnv).toBe(
+            mode === "inherit" ? httpsProxyEnv : httpsAgent.proxyEnv
+          );
         } finally {
+          nodeHttpHandler.destroy();
           if (previousHttpProxyEnv === undefined) {
             delete httpAgentOptions.proxyEnv;
           } else {
