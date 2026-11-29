@@ -18,9 +18,12 @@ export const calculateBodyLength = (body: any): number | undefined => {
       } else if (code > 0x7ff && code <= 0xffff) {
         len += 2;
       }
-      if (code >= 0xdc00 && code <= 0xdfff) {
-        i--;
-      } //trail surrogate
+      if (code >= 0xdc00 && code <= 0xdfff && i > 0) {
+        const previous = body.charCodeAt(i - 1);
+        if (previous >= 0xd800 && previous <= 0xdbff) {
+          i--;
+        }
+      }
     }
 
     return len;
