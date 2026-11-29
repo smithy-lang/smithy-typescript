@@ -11,5 +11,5 @@ export const toUtf8 = (input: Uint8Array | string): string => {
   if (typeof input !== "object" || typeof input.byteOffset !== "number" || typeof input.byteLength !== "number") {
     throw new Error("@smithy/util-utf8: toUtf8 encoder function only accepts string | Uint8Array.");
   }
-  return new TextDecoder("utf-8").decode(input);
+  return new TextDecoder("utf-8", { ignoreBOM: true }).decode(input);
 };
