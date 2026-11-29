@@ -9,7 +9,9 @@ export function parseQueryString(querystring: string): QueryParameterBag {
 
   if (querystring) {
     for (const pair of querystring.split("&")) {
-      let [key, value = null] = pair.split("=");
+      const separatorIndex = pair.indexOf("=");
+      let key = separatorIndex < 0 ? pair : pair.slice(0, separatorIndex);
+      let value = separatorIndex < 0 ? null : pair.slice(separatorIndex + 1);
       key = decodeURIComponent(key);
       if (value) {
         value = decodeURIComponent(value);
