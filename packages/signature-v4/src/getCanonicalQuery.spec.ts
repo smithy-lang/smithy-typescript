@@ -129,4 +129,19 @@ describe("getCanonicalQuery", () => {
       )
     ).toBe("foo=bar");
   });
+
+  it.each(["constructor", "__proto__"])("should serialize the %s query key", (key) => {
+    const query = Object.create(null);
+    query[key] = ["b", "a"];
+    query.foo = "bar";
+
+    expect(
+      getCanonicalQuery(
+        new HttpRequest({
+          ...httpRequestOptions,
+          query,
+        })
+      )
+    ).toBe(`${key}=a&${key}=b&foo=bar`);
+  });
 });

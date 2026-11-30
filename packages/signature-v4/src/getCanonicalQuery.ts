@@ -1,4 +1,4 @@
-import { hasOwn } from "@smithy/core/serde";
+import { hasOwn, writeKey } from "@smithy/core/serde";
 import { escapeUri } from "@smithy/core/protocols";
 import type { HttpRequest } from "@smithy/types";
 
@@ -20,6 +20,9 @@ export const getCanonicalQuery = ({ query = {} }: HttpRequest): string => {
 
     const encodedKey = escapeUri(key);
     keys.push(encodedKey);
+    if (encodedKey === "__proto__") {
+      writeKey(serialized);
+    }
     const value = query[key];
     if (typeof value === "string") {
       serialized[encodedKey] = `${encodedKey}=${escapeUri(value)}`;
