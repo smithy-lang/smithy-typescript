@@ -78,8 +78,8 @@ describe("aws-chunked ReadableStream body sent through FetchHttpHandler", () => 
 
     let wire: Buffer | undefined;
     const handler = new FetchHttpHandler({
-      customFetch: async (request: Request) => {
-        wire = Buffer.from(await request.arrayBuffer());
+      customFetch: async (input: RequestInfo | URL) => {
+        wire = Buffer.from(await (input as Request).arrayBuffer());
         return new Response(null, { status: 200 });
       },
     });
