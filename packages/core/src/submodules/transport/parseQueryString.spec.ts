@@ -16,6 +16,10 @@ describe("parseQueryString", () => {
     ["?", {}],
     ["?foo=", { foo: "" }],
     ["foo=bar&foo=baz&foo=quux", { foo: ["bar", "baz", "quux"] }],
+    ["token=abc==&mode=read", { token: "abc==", mode: "read" }],
+    ["equation=left=right", { equation: "left=right" }],
+    ["foo=a=b&foo=c=d", { foo: ["a=b", "c=d"] }],
+    ["foo=a%3Db", { foo: "a=b" }],
   ]);
 
   for (const [querystring, parsed] of testCases) {
