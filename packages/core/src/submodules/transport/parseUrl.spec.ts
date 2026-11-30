@@ -45,4 +45,16 @@ describe("parseUrl", () => {
       expect(parseUrl(url)).toEqual(parsed);
     });
   }
+
+  for (const asUrlObject of [false, true]) {
+    testFunc(`preserves query value delimiters from ${asUrlObject ? "URL objects" : "strings"}`, () => {
+      const url = "https://example.com/path?token=abc==&tag=one=two&tag=last%3D&flag&empty=";
+      expect(parseUrl(asUrlObject ? new URL(url) : url)).toEqual({
+        protocol: "https:",
+        hostname: "example.com",
+        path: "/path",
+        query: { token: "abc==", tag: ["one=two", "last="], flag: null, empty: "" },
+      });
+    });
+  }
 });
