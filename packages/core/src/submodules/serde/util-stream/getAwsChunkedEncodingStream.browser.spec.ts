@@ -261,9 +261,17 @@ ${mockChecksumLocationName}:${mockChecksum}\r
     expect(wire.toString("latin1")).toBe(`0\r\nx-amz-checksum-crc32:${crc32Base64(new Uint8Array(0))}\r\n\r\n`);
   });
 
-  it("errors the stream on an unsupported chunk type", async () => {
-    const awsChunkedBody = getAwsChunkedEncodingStream(streamOf([42]), crc32Options);
-    await expect(readAll(awsChunkedBody)).rejects.toThrow(/unsupported stream chunk type \[object Number\]/);
+  it.each([
+    [42, "Number"],
+    [new ArrayBuffer(1), "ArrayBuffer"],
+    [new DataView(new ArrayBuffer(1)), "DataView"],
+    [null, "object"],
+    [Object.create(null), "object"],
+  ])("errors the stream on an unsupported chunk type: %s", async (chunk, name) => {
+    const awsChunkedBody = getAwsChunkedEncodingStream(streamOf([chunk]), crc32Options);
+    await expect(readAll(awsChunkedBody)).rejects.toThrow(
+      `aws-chunked encoding: unsupported stream chunk type ${name}`
+    );
   });
 
   it("propagates source stream errors", async () => {

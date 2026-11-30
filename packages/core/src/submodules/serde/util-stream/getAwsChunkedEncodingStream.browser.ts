@@ -8,7 +8,9 @@ const toBytes = (chunk: unknown, encoder: TextEncoder): Uint8Array => {
   if (typeof chunk === "string") {
     return encoder.encode(chunk);
   }
-  throw new TypeError(`aws-chunked encoding: unsupported stream chunk type ${Object.prototype.toString.call(chunk)}`);
+  throw new TypeError(
+    `aws-chunked encoding: unsupported stream chunk type ${(chunk as any)?.constructor?.name ?? typeof chunk}`
+  );
 };
 
 /**
