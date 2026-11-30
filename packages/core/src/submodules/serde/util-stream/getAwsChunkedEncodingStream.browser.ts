@@ -8,16 +8,7 @@ const toBytes = (chunk: unknown, encoder: TextEncoder): Uint8Array => {
   if (typeof chunk === "string") {
     return encoder.encode(chunk);
   }
-  if (ArrayBuffer.isView(chunk)) {
-    return new Uint8Array(chunk.buffer, chunk.byteOffset, chunk.byteLength);
-  }
-  if (chunk instanceof ArrayBuffer || Object.prototype.toString.call(chunk) === "[object ArrayBuffer]") {
-    return new Uint8Array(chunk as ArrayBuffer);
-  }
-  throw new TypeError(
-    `aws-chunked encoding: unsupported stream chunk type ${Object.prototype.toString.call(chunk)}; ` +
-      `expected string, Uint8Array, ArrayBufferView or ArrayBuffer.`
-  );
+  throw new TypeError(`aws-chunked encoding: unsupported stream chunk type ${Object.prototype.toString.call(chunk)}`);
 };
 
 /**
@@ -34,6 +25,7 @@ export const getAwsChunkedEncodingStream: GetAwsChunkedEncodingStream<ReadableSt
     bodyLengthChecker !== undefined &&
     checksumAlgorithmFn !== undefined &&
     checksumLocationName !== undefined &&
+    // Unused here. Required for consistency with the Node.js implementation.
     streamHasher !== undefined;
   // Checksum the bytes actually sent; the browser streamHasher only reads Blobs.
   const hash: Checksum | Hash | undefined = checksumRequired ? new checksumAlgorithmFn!() : undefined;
@@ -42,15 +34,15 @@ export const getAwsChunkedEncodingStream: GetAwsChunkedEncodingStream<ReadableSt
   // ToDo: Validate the ReadableStream and getReader() is accessible before calling.
   // ReactNative doesn't support ReadableStream. They might not be available in older browsers, or some polyfills.
   const reader = readableStream.getReader();
-  return new ReadableStream<Uint8Array>({
+  return new ReadableStream({
     async pull(controller) {
       while (true) {
         const { value, done } = await reader.read();
 
         if (done) {
           controller.enqueue(encoder.encode(`0\r\n`));
-          if (hash) {
-            const checksum = base64Encoder!(await hash.digest());
+          if (checksumRequired) {
+            const checksum = base64Encoder!(await hash!.digest());
             controller.enqueue(encoder.encode(`${checksumLocationName}:${checksum}\r\n\r\n`));
           }
           controller.close();

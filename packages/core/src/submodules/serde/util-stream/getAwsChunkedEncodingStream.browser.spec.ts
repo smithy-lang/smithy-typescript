@@ -180,8 +180,6 @@ ${mockChecksumLocationName}:${mockChecksum}\r
     const cases: Array<[string, unknown[]]> = [
       ["string", ["Hello", "World"]],
       ["Uint8Array", [hello, world]],
-      ["ArrayBuffer", [hello.slice().buffer, world.slice().buffer]],
-      ["DataView over a larger buffer", [new DataView(new TextEncoder().encode("xxHelloyy").buffer, 2, 5), world]],
       ["mixed string and binary", ["Hello", world]],
     ];
 
@@ -248,7 +246,7 @@ ${mockChecksumLocationName}:${mockChecksum}\r
 
   it("skips empty source chunks", async () => {
     const awsChunkedBody = getAwsChunkedEncodingStream(
-      streamOf(["", "Hello", new Uint8Array(0), new ArrayBuffer(0), "World", ""]),
+      streamOf(["", "Hello", new Uint8Array(0), "World", ""]),
       crc32Options
     );
     const wire = await readWireBytes(awsChunkedBody);
