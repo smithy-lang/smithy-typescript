@@ -1,7 +1,15 @@
-import { beforeEach, describe, expect, it } from "vitest";
+import { TypeRegistry } from "@smithy/core/schema";
+import { splitHeader } from "@smithy/core/serde";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { AwsRestJsonServerProtocol } from "./AwsRestJsonServerProtocol";
 import { ServiceException, NotAcceptableException, UnsupportedMediaTypeException } from "../../validation/errors";
-import type { HttpRequest as IHttpRequest, StaticOperationSchema } from "@smithy/types";
+import type {
+  HttpRequest as IHttpRequest,
+  StaticErrorSchema,
+  StaticOperationSchema,
+  StaticSimpleSchema,
+  StaticStructureSchema,
+} from "@smithy/types";
 
 function makeRequest(overrides: Partial<IHttpRequest> = {}): IHttpRequest {
   return {
@@ -254,6 +262,164 @@ describe("AwsRestJsonServerProtocol", () => {
   });
 
   describe("error serialization", () => {
+    describe("modeled HTTP bindings", () => {
+      const namespace = "smithy.test.restErrorBindings";
+      const operation = [9, namespace, "GetItem", 0, "unit", "unit"] satisfies StaticOperationSchema;
+      const image: StaticSimpleSchema = [0, namespace, "Image", { mediaType: "image/png" }, 21];
+      const registry = TypeRegistry.for(namespace);
+
+      class BindingError extends ServiceException {
+        constructor() {
+          super({ name: "BindingError", $fault: "client" });
+          Object.setPrototypeOf(this, BindingError.prototype);
+        }
+      }
+
+      function register(names: string[], members: StaticErrorSchema[5]) {
+        registry.registerError([-3, namespace, "BindingError", 0, names, members], BindingError);
+      }
+
+      beforeEach(() => {
+        protocol = new AwsRestJsonServerProtocol({ defaultNamespace: namespace });
+        protocol.setSerdeContext(makeContext());
+      });
+
+      afterEach(() => registry.clear());
+
+      it.each([
+        ["text/plain", 0, "café"],
+        ["application/octet-stream", 21, new Uint8Array([0, 255])],
+        ["image/png", () => image, new Uint8Array([137, 80, 78, 71])],
+      ] as const)("preserves a raw %s payload", async (contentType, target, payload) => {
+        register(["payload"], [[target, { httpPayload: 1 }]]);
+        const error = Object.assign(new BindingError(), { payload });
+
+        const response = await protocol.serializeResponse(operation, makeContext(), error);
+
+        expect(response.headers["content-type"]).toBe(contentType);
+        expect(response.body).toEqual(payload);
+      });
+
+      it("passes raw blob payloads through without reading their properties", async () => {
+        register(["payload"], [[21, { httpPayload: 1 }]]);
+        const reads: PropertyKey[] = [];
+        const payload = new Proxy(new Uint8Array([1, 2, 3]), {
+          get(target, key) {
+            reads.push(key);
+            return Reflect.get(target, key, target);
+          },
+        });
+
+        const response = await protocol.serializeResponse(
+          operation,
+          makeContext(),
+          Object.assign(new BindingError(), { payload })
+        );
+
+        expect(reads).not.toContain("then");
+        expect(response.body).toBe(payload);
+      });
+
+      it.each([
+        ["populated", "item", "application/json"],
+        ["empty", undefined, "text/plain"],
+      ] as const)("sets the content type for a %s JSON error document", async (_, detail, contentType) => {
+        register(["format", "detail"], [[0, { httpHeader: "Content-Type" }], 0]);
+        const error = Object.assign(new BindingError(), { format: "text/plain", detail });
+
+        const response = await protocol.serializeResponse(operation, makeContext(), error);
+
+        expect(response.headers["content-type"]).toBe(contentType);
+        expect(JSON.parse(new TextDecoder().decode(response.body))).toEqual(detail ? { detail } : {});
+      });
+
+      it.each([true, false])(
+        "preserves a modeled Content-Type header when the payload comes first: %s",
+        async (payloadFirst) => {
+          const names = ["payload", "format"];
+          const members: StaticErrorSchema[5] = [
+            [0, { httpPayload: 1 }],
+            [0, { httpHeader: "Content-Type" }],
+          ];
+          register(payloadFirst ? names : names.reverse(), payloadFirst ? members : members.reverse());
+          const error = Object.assign(new BindingError(), { payload: "<p>item</p>", format: "text/html" });
+
+          const response = await protocol.serializeResponse(operation, makeContext(), error);
+
+          expect(response.headers["content-type"]).toBe("text/html");
+          expect(response.body).toBe("<p>item</p>");
+        }
+      );
+
+      it("preserves each item in a list header and omits the header from the JSON body", async () => {
+        register(["labels"], [[64, { httpHeader: "X-Labels" }]]);
+        const labels = ["red,green", 'blue "sky"'];
+        const error = Object.assign(new BindingError(), { labels });
+
+        const response = await protocol.serializeResponse(operation, makeContext(), error);
+
+        expect(splitHeader(response.headers["x-labels"])).toEqual(labels);
+        expect(JSON.parse(new TextDecoder().decode(response.body))).toEqual({});
+      });
+
+      it.each(["", "X-Meta-"])("writes map entries with the header prefix %j", async (prefix) => {
+        register(["labels"], [[[2, namespace, "LabelMap", 0, 0, 64], { httpPrefixHeaders: prefix }]]);
+        const labels = ["red,green", "blue"];
+        const error = Object.assign(new BindingError(), { labels: { "X-Colors": labels } });
+
+        const response = await protocol.serializeResponse(operation, makeContext(), error);
+
+        expect(splitHeader(response.headers[(prefix + "X-Colors").toLowerCase()])).toEqual(labels);
+        expect(JSON.parse(new TextDecoder().decode(response.body))).toEqual({});
+      });
+
+      it("uses HTTP encoding for scalar header values", async () => {
+        const text: StaticSimpleSchema = [0, namespace, "Text", { mediaType: "text/plain" }, 0];
+        register(
+          ["title", "time"],
+          [
+            [() => text, { httpHeader: "X-Title" }],
+            [4, { httpHeader: "X-Time" }],
+          ]
+        );
+        const error = Object.assign(new BindingError(), { title: "hello", time: new Date(0) });
+
+        const response = await protocol.serializeResponse(operation, makeContext(), error);
+
+        expect(response.headers["x-title"]).toBe("aGVsbG8=");
+        expect(response.headers["x-time"]).toBe("Thu, 01 Jan 1970 00:00:00 GMT");
+        expect(JSON.parse(new TextDecoder().decode(response.body))).toEqual({});
+      });
+
+      it("encodes a media string in a prefix header", async () => {
+        const text: StaticSimpleSchema = [0, namespace, "Text", { mediaType: "text/plain" }, 0];
+        register(["entries"], [[[2, namespace, "TextMap", 0, 0, () => text], { httpPrefixHeaders: "x-" }]]);
+        const error = Object.assign(new BindingError(), { entries: { title: "hello" } });
+
+        const response = await protocol.serializeResponse(operation, makeContext(), error);
+
+        expect(response.headers["x-title"]).toBe("aGVsbG8=");
+        expect(JSON.parse(new TextDecoder().decode(response.body))).toEqual({});
+      });
+
+      it("skips the message getter when the schema has no message member", async () => {
+        register(["detail"], [0]);
+        const error = Object.assign(new BindingError(), { detail: "missing item" });
+        let reads = 0;
+        Object.defineProperty(error, "message", {
+          get() {
+            ++reads;
+            return "other detail";
+          },
+        });
+
+        const response = await protocol.serializeResponse(operation, makeContext(), error);
+
+        expect(reads).toBe(0);
+        expect(JSON.parse(new TextDecoder().decode(response.body))).toEqual({ detail: "missing item" });
+      });
+    });
+
     it("includes X-Amzn-Errortype header with error name", async () => {
       const error = new ServiceException({ name: "NotFoundError", $fault: "client", message: "Item not found" });
       const opSchema = [
@@ -332,6 +498,65 @@ describe("AwsRestJsonServerProtocol", () => {
   });
 
   describe("response serialization", () => {
+    it("preserves the successful response header values", async () => {
+      const text: StaticSimpleSchema = [0, "test", "Text", { mediaType: "text/plain" }, 0];
+      const output: StaticStructureSchema = [
+        3,
+        "test",
+        "Output",
+        0,
+        ["labels", "title", "entries"],
+        [
+          [64, { httpHeader: "X-Labels" }],
+          [() => text, { httpHeader: "X-Title" }],
+          [[2, "test", "TextMap", 0, 0, () => text], { httpPrefixHeaders: "X-Meta-" }],
+        ],
+      ];
+      const operation = [
+        9,
+        "test",
+        "Op",
+        { http: ["GET", "/op", 200] },
+        "unit",
+        () => output,
+      ] satisfies StaticOperationSchema;
+
+      const response = await protocol.serializeResponse(operation, makeContext(), {
+        labels: ["red,green", 'blue "sky"'],
+        title: "morning",
+        entries: { Subject: "weather" },
+      });
+
+      expect(response.headers).toEqual({
+        "x-labels": 'red,green,blue "sky"',
+        "x-title": "morning",
+        "x-meta-subject": "weather",
+      });
+    });
+
+    it.each([
+      ["string", 0, "café", "application/json"],
+      ["blob", 21, new Uint8Array([0, 255]), undefined],
+    ] as const)(
+      "preserves the body and content type of a successful %s payload",
+      async (_, target, payload, contentType) => {
+        const output: StaticStructureSchema = [3, "test", "Output", 0, ["payload"], [[target, { httpPayload: 1 }]]];
+        const operation = [
+          9,
+          "test",
+          "Op",
+          { http: ["GET", "/op", 200] },
+          "unit",
+          () => output,
+        ] satisfies StaticOperationSchema;
+
+        const response = await protocol.serializeResponse(operation, makeContext(), { payload });
+
+        expect(response.body).toEqual(payload);
+        expect(response.headers["content-type"]).toBe(contentType);
+      }
+    );
+
     it("serializes output with httpResponseCode member", async () => {
       const outputSchema: any = [3, "test", "Output", 0, ["status"], [[1, { httpResponseCode: 1 }]]];
       const opSchema = [

@@ -4,7 +4,7 @@
  */
 
 import { JsonCodec2 } from "@aws-sdk/core/protocols";
-import { HttpResponse } from "@smithy/core/protocols";
+import { HttpResponse, JsonShapeSerializer2 } from "@smithy/core/protocols";
 import { hasOwn } from "@smithy/core/serde";
 import type {
   DocumentSchema,
@@ -17,8 +17,8 @@ import type {
   StaticOperationSchema,
 } from "@smithy/types";
 
-import { ServiceException } from "../../validation/errors";
 import { getContentTypeMediaType, getMediaType } from "../../validation/media-type";
+import { getErrorMessage, getErrorName, getModeledErrorBody, resolveErrorSchema } from "../error-schema";
 import { resolveErrorStatusCode } from "../error-status";
 import type { HttpServerProtocolOptions } from "../layer-0-interface-and-base/HttpServerProtocol";
 import { RpcServerProtocol } from "../layer-1-abstracts/RpcServerProtocol";
@@ -78,6 +78,7 @@ export class AwsJsonRpcServerProtocol extends RpcServerProtocol {
   protected serializer: ShapeSerializer<Uint8Array> = this.codec.createSerializer();
   protected deserializer: ShapeDeserializer<Uint8Array> = this.codec.createDeserializer() as ShapeDeserializer<any>;
   private readonly isVersion1_1: boolean;
+  private readonly errorSerializer = new JsonShapeSerializer2({ ...AWS_JSON_RPC_SETTINGS, ownPropertiesOnly: true });
 
   public constructor(options: AwsJsonRpcServerProtocolOptions) {
     super(options);
@@ -145,6 +146,7 @@ export class AwsJsonRpcServerProtocol extends RpcServerProtocol {
   public override setSerdeContext(serdeContext: SerdeFunctions): void {
     super.setSerdeContext(serdeContext);
     this.codec.setSerdeContext(serdeContext);
+    this.errorSerializer.setSerdeContext(serdeContext);
   }
 
   /**
@@ -160,34 +162,22 @@ export class AwsJsonRpcServerProtocol extends RpcServerProtocol {
   protected override async serializeError<E extends Error>(
     _operationSchema: StaticOperationSchema,
     _context: SerdeFunctions,
-    error: E
+    error: E,
+    errorSchema = resolveErrorSchema(error)
   ): Promise<IHttpResponse> {
-    const errorName = (error as any).name ?? "UnknownError";
-    const statusCode = resolveErrorStatusCode(error);
+    const errorName = errorSchema?.[2] ?? getErrorName(error);
+    const statusCode = resolveErrorStatusCode(error, errorSchema);
 
     // For 1.0, use the full shape ID; for 1.1, use only the shape name.
-    const namespace = (this as any).options?.defaultNamespace;
+    const namespace = errorSchema?.[1] ?? this.options.defaultNamespace;
     const errorType = this.isVersion1_1 ? errorName : namespace ? `${namespace}#${errorName}` : errorName;
 
-    const errorBody: Record<string, any> = {
-      __type: errorType,
-    };
+    const errorBody = errorSchema
+      ? { ...getModeledErrorBody(errorSchema, error, AWS_JSON_RPC_SETTINGS.jsonName), __type: errorType }
+      : { __type: errorType, message: getErrorMessage(error) };
 
-    if ((error as any).message) {
-      errorBody.message = (error as any).message;
-    }
-
-    // Include additional modeled members from ServiceException instances.
-    if (error instanceof ServiceException) {
-      for (const [key, value] of Object.entries(error)) {
-        if (key !== "name" && key !== "$fault" && key !== "$metadata" && key !== "message" && value !== undefined) {
-          errorBody[key] = value;
-        }
-      }
-    }
-
-    this.serializer.write(15 satisfies DocumentSchema, errorBody);
-    const body = this.serializer.flush();
+    this.errorSerializer.write(errorSchema ?? (15 satisfies DocumentSchema), errorBody);
+    const body = this.errorSerializer.flush();
 
     return new HttpResponse({
       statusCode,

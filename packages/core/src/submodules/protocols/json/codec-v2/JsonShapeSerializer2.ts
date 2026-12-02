@@ -167,9 +167,7 @@ export class JsonShapeSerializer2 extends SerdeContextConfig implements ShapeSer
 
   /**
    * Write a quoted ASCII string with no escape checking.
-   * Used for struct member keys (jsonName or model names) which are
-   * guaranteed to be safe ASCII identifiers. No control chars, quotes,
-   * backslashes, or non-ASCII.
+   * Used for Smithy identifiers and other values known to contain safe ASCII.
    * Ensures extra room for surrounding structural chars (comma, colon).
    */
   protected writeAsciiQuoted(s: string): void {
@@ -471,13 +469,17 @@ export class JsonShapeSerializer2 extends SerdeContextConfig implements ShapeSer
 
     // Track written keys (both source member names and target json names)
     // so we can handle __type document members below.
-    const hasType = typeof value.__type === "string";
+    const { ownPropertiesOnly } = this.settings;
+    const hasType = (!ownPropertiesOnly || hasOwn(value, "__type")) && typeof value.__type === "string";
     let writtenKeys: Set<string> | undefined;
     if (hasType) {
       writtenKeys = new Set();
     }
 
     for (const [memberName, memberSchema] of ns.structIterator()) {
+      if (ownPropertiesOnly && !hasOwn(value, memberName)) {
+        continue;
+      }
       const item = value[memberName];
       if (item == null && !memberSchema.isIdempotencyToken()) {
         continue;
@@ -489,29 +491,27 @@ export class JsonShapeSerializer2 extends SerdeContextConfig implements ShapeSer
       }
       wroteAny = true;
 
-      const targetKey = this.settings.jsonName ? (memberSchema.getMergedTraits().jsonName ?? memberName) : memberName;
-      if (writtenKeys) {
-        writtenKeys.add(memberName);
-        writtenKeys.add(targetKey);
+      const jsonName = this.settings.jsonName ? memberSchema.getMergedTraits().jsonName : undefined;
+      writtenKeys?.add(memberName);
+      if (jsonName != null) {
+        this.writeJsonString(jsonName);
+        this.ensure(1);
+        writtenKeys?.add(jsonName);
+      } else {
+        this.writeAsciiQuoted(memberName);
       }
-      this.writeAsciiQuoted(targetKey);
       this.json[this.i++] = COLON;
       this.writeValue(memberSchema, item, ns);
     }
 
     if (!wroteAny && ns.isUnionSchema()) {
-      const { $unknown } = value as any;
-      if (Array.isArray($unknown)) {
-        const [k, v] = $unknown;
-        this.writeAsciiQuoted(k);
-        this.ensure(1);
-        this.json[this.i++] = COLON;
-        this.writeValue(15 satisfies DocumentSchema, v, ns);
+      if (!ownPropertiesOnly || hasOwn(value, "$unknown")) {
+        this.writeUnknownUnionMember(value.$unknown);
       }
     } else if (hasType) {
       // Write extra document members not covered by the struct schema.
       for (const k in value) {
-        if (writtenKeys!.has(k)) {
+        if ((ownPropertiesOnly && !hasOwn(value, k)) || writtenKeys!.has(k)) {
           continue;
         }
         writtenKeys!.add(k);
@@ -530,6 +530,23 @@ export class JsonShapeSerializer2 extends SerdeContextConfig implements ShapeSer
 
     this.ensure(1);
     this.json[this.i++] = CLOSE_BRACE;
+  }
+
+  private writeUnknownUnionMember(tuple: unknown): void {
+    if (!Array.isArray(tuple) || tuple.length !== 2) {
+      return;
+    }
+    if (this.settings.ownPropertiesOnly && (!hasOwn(tuple, "0") || !hasOwn(tuple, "1"))) {
+      return;
+    }
+    const key = tuple[0];
+    if (typeof key !== "string") {
+      return;
+    }
+    this.writeJsonString(key);
+    this.ensure(1);
+    this.json[this.i++] = COLON;
+    this.writeValue(15 satisfies DocumentSchema, tuple[1], undefined);
   }
 
   protected writeList(ns: NormalizedSchema, value: unknown[], isDocument?: boolean): void {
@@ -597,7 +614,7 @@ export class JsonShapeSerializer2 extends SerdeContextConfig implements ShapeSer
     const sparse = !!ns.getMergedTraits().sparse;
     const valueSchema = ns.getValueSchema();
 
-    if (!isDocument) {
+    if (!isDocument && !this.settings.ownPropertiesOnly) {
       // Use JSON.stringify for values that likely need no special handling.
       if (valueSchema.isStringSchema() || valueSchema.isNumericSchema() || valueSchema.isBooleanSchema()) {
         let modifications: Record<string, number | null> | undefined;

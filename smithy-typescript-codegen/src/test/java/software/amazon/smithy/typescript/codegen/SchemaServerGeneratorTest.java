@@ -10,12 +10,14 @@ import static org.hamcrest.Matchers.not;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import org.junit.jupiter.api.Test;
+import software.amazon.smithy.build.MockManifest;
 import software.amazon.smithy.codegen.core.SymbolProvider;
 import software.amazon.smithy.model.Model;
 import software.amazon.smithy.model.node.Node;
 import software.amazon.smithy.model.shapes.ServiceShape;
 import software.amazon.smithy.model.shapes.ShapeId;
 import software.amazon.smithy.typescript.codegen.schema.SchemaGenerationAllowlist;
+import software.amazon.smithy.typescript.codegen.schema.SchemaGenerator;
 import software.amazon.smithy.typescript.codegen.schema.SchemaServerGenerator;
 
 public class SchemaServerGeneratorTest {
@@ -64,13 +66,18 @@ public class SchemaServerGeneratorTest {
             model,
             new SymbolVisitor(model, settings)
         );
-        TypeScriptWriter writer = new TypeScriptWriter("./ExampleServiceHandler");
+        TypeScriptWriter writer = new TypeScriptWriter("./src/server/ExampleServiceHandler");
 
         new SchemaServerGenerator(model, service, settings, symbolProvider, writer).generate();
 
         String generated = writer.toString();
         assertTrue(SchemaGenerationAllowlist.allows(service.getId(), settings));
+        assertThat(generated, containsString("import { Echo$, errorTypeRegistries } from \"../schemas/schemas_0\";"));
         assertThat(generated, containsString("export type ExampleServiceHandlerOptions<"));
+        assertThat(
+            generated,
+            containsString("\"handlers\" | \"operationSchemas\" | \"errorTypeRegistries\" | \"protocols\"")
+        );
         assertThat(generated, containsString("Echo: ServerOperation<EchoInput, EchoOutput, Identity, MetricsNative>;"));
         assertThat(generated, containsString("export function createExampleServiceHandler<"));
         assertThat(generated, containsString("return new SchemaServiceHandler<Identity, MetricsNative>({"));
@@ -79,6 +86,7 @@ public class SchemaServerGeneratorTest {
             containsString("validationEnabled: runtimeOptions.validationEnabled ?? true,")
         );
         assertThat(generated, containsString("operationSchemas: OPERATION_SCHEMAS,"));
+        assertThat(generated, containsString("errorTypeRegistries,"));
         assertThat(
             generated,
             containsString(
@@ -86,6 +94,45 @@ public class SchemaServerGeneratorTest {
             )
         );
         assertThat(generated, not(containsString("class ExampleServiceHandler")));
+    }
+
+    @Test
+    public void createsSeparateServerRegistriesForModeledAndSyntheticErrors() {
+        Model model = Model.assembler()
+            .addUnparsedModel(
+                "test.smithy",
+                """
+                $version: "2"
+                namespace example
+
+                service ExampleService {
+                    version: "1"
+                    errors: [Rejected]
+                }
+
+                @error("client")
+                structure Rejected {}
+                """
+            )
+            .assemble()
+            .unwrap();
+        TypeScriptSettings settings = TypeScriptSettings.from(
+            model,
+            Node.objectNodeBuilder()
+                .withMember("service", Node.from("example#ExampleService"))
+                .withMember("package", Node.from("example-server"))
+                .withMember("packageVersion", Node.from("1.0.0"))
+                .withMember("generateServerSchemas", Node.from(true))
+                .build(),
+            TypeScriptSettings.ArtifactType.SSDK
+        );
+        MockManifest manifest = new MockManifest();
+        SymbolProvider symbols = new ServerSymbolVisitor(model, new SymbolVisitor(model, settings));
+        new SchemaGenerator(model, manifest, settings, symbols).run();
+
+        String generated = manifest.getFileString("src/schemas/schemas_0.ts").orElseThrow();
+        assertThat(generated, containsString("TypeRegistry.for(n0);\nconst n0_registry = new TypeRegistry(n0);"));
+        assertThat(generated, containsString("TypeRegistry.for(_s);\nconst _s_registry = new TypeRegistry(_s);"));
     }
 
     @Test

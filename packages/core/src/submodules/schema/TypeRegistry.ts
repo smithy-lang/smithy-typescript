@@ -10,6 +10,14 @@ import type { ErrorSchema } from "./schemas/ErrorSchema";
 export class TypeRegistry {
   public static readonly registries = new Map<string, TypeRegistry>();
 
+  // Older server handlers do not pass their package's registries to the protocol.
+  private static readonly localErrorRegistries = new WeakMap<Function, TypeRegistry>();
+
+  /** @internal */
+  public static getLocalErrorRegistry(ctor: Function): TypeRegistry | undefined {
+    return TypeRegistry.localErrorRegistries.get(ctor);
+  }
+
   public constructor(
     public readonly namespace: string,
     private schemas: Map<string, ISchema> = new Map(),
@@ -103,10 +111,14 @@ export class TypeRegistry {
       // Backfill for older generated clients.
       ctor.shapeId = qualifiedName;
     }
-    for (const r of [this, TypeRegistry.for(ns)]) {
+    const shared = TypeRegistry.for(ns);
+    for (const r of [this, shared]) {
       if (!r.schemas.has(qualifiedName) && !r.exceptions.has($error)) {
         r.schemas.set(qualifiedName, $error);
         r.exceptions.set($error, ctor);
+        if (r !== shared && typeof ctor === "function") {
+          TypeRegistry.localErrorRegistries.set(ctor, r);
+        }
       }
     }
   }

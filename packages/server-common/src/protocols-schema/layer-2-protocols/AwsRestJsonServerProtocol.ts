@@ -4,17 +4,32 @@
  */
 
 import { JsonCodec2 } from "@aws-sdk/core/protocols";
-import { FromStringShapeDeserializer, HttpResponse } from "@smithy/core/protocols";
+import {
+  FromStringShapeDeserializer,
+  HttpResponse,
+  JsonShapeSerializer2,
+  ToStringShapeSerializer,
+} from "@smithy/core/protocols";
+import { hasOwn } from "@smithy/core/serde";
+import { NormalizedSchema } from "@smithy/core/schema";
 import type {
   DocumentSchema,
   HttpResponse as IHttpResponse,
   SerdeFunctions,
   ShapeDeserializer,
   ShapeSerializer,
+  StaticErrorSchema,
   StaticOperationSchema,
 } from "@smithy/types";
 
-import { ServiceException, type SchemaFrameworkException } from "../../validation/errors";
+import type { SchemaFrameworkException } from "../../validation/errors";
+import {
+  defineErrorProperty,
+  getErrorMessage,
+  getErrorName,
+  getModeledErrorBody,
+  resolveErrorSchema,
+} from "../error-schema";
 import { resolveErrorStatusCode } from "../error-status";
 import type { HttpServerProtocolOptions } from "../layer-0-interface-and-base/HttpServerProtocol";
 import { RestServerProtocol } from "../layer-1-abstracts/RestServerProtocol";
@@ -39,8 +54,7 @@ const REST_JSON_SETTINGS = {
  * Uses JSON serialization for request/response bodies with HTTP binding traits
  * for routing members across path, query, headers, and body.
  *
- * Error responses include the `X-Amzn-Errortype` header containing the error
- * shape name, and the body includes a `__type` field and `message`.
+ * The `X-Amzn-Errortype` response header contains the error shape name.
  *
  * @see https://smithy.io/2.0/aws/protocols/aws-restjson1-protocol.html
  *
@@ -48,6 +62,11 @@ const REST_JSON_SETTINGS = {
  */
 export class AwsRestJsonServerProtocol extends RestServerProtocol {
   private codec = new JsonCodec2(REST_JSON_SETTINGS);
+  private readonly errorSerializer = new JsonShapeSerializer2({ ...REST_JSON_SETTINGS, ownPropertiesOnly: true });
+  private readonly errorHeaderSerializer = new ToStringShapeSerializer({
+    httpBindings: true,
+    timestampFormat: { useTrait: true, default: 6 },
+  });
   protected serializer: ShapeSerializer<Uint8Array> = this.codec.createSerializer();
   protected deserializer: ShapeDeserializer<Uint8Array> = this.codec.createDeserializer() as ShapeDeserializer<any>;
   protected stringDeserializer: FromStringShapeDeserializer = new FromStringShapeDeserializer(REST_JSON_SETTINGS);
@@ -90,47 +109,97 @@ export class AwsRestJsonServerProtocol extends RestServerProtocol {
 
   /**
    * Serializes an operation error as a restJson1 error response.
-   *
-   * Per the spec:
-   * - The `X-Amzn-Errortype` header MUST contain the error shape name.
-   * - The body contains `__type` (shape name) and `message`.
-   * - The HTTP status code comes from the @httpError trait, defaulting to
-   *   400 for client errors and 500 for server errors.
    */
   protected override async serializeError<E extends Error>(
     _operationSchema: StaticOperationSchema,
-    _context: SerdeFunctions,
-    error: E
+    context: SerdeFunctions,
+    error: E,
+    errorSchema = resolveErrorSchema(error)
   ): Promise<IHttpResponse> {
-    const errorName = (error as any).name ?? "UnknownError";
-    const statusCode = resolveErrorStatusCode(error);
-
-    const errorBody: Record<string, any> = {};
-
-    // Include message if available.
-    if ((error as any).message) {
-      errorBody.message = (error as any).message;
+    const errorName = errorSchema?.[2] ?? getErrorName(error);
+    const response = new HttpResponse({
+      statusCode: resolveErrorStatusCode(error, errorSchema),
+      headers: {},
+      body: undefined,
+    });
+    this.errorSerializer.setSerdeContext(context);
+    if (errorSchema) {
+      this.errorHeaderSerializer.setSerdeContext(context);
+      this.writeModeledError(errorSchema, error, response);
+    } else {
+      const message = getErrorMessage(error);
+      this.errorSerializer.write(15 satisfies DocumentSchema, message ? { message } : {});
+      response.body = this.errorSerializer.flush();
+      defineErrorProperty(response.headers, "content-type", this.getDefaultContentType());
     }
+    defineErrorProperty(response.headers, "x-amzn-errortype", errorName);
+    return response;
+  }
 
-    // Include additional modeled members from ServiceException instances.
-    if (error instanceof ServiceException) {
-      for (const [key, value] of Object.entries(error)) {
-        if (key !== "name" && key !== "$fault" && key !== "$metadata" && key !== "message" && value !== undefined) {
-          errorBody[key] = value;
+  private writeModeledError(schema: StaticErrorSchema, error: Error, response: IHttpResponse): void {
+    const { headers } = response;
+    const ns = NormalizedSchema.of(schema);
+    const members = getModeledErrorBody(schema, error, REST_JSON_SETTINGS.jsonName);
+    const document: Record<string, unknown> = {};
+    let payload: NormalizedSchema | undefined;
+
+    for (const [name, member] of ns.structIterator()) {
+      const traits = member.getMergedTraits();
+      const value = hasOwn(members, name) ? members[name] : undefined;
+      if (traits.httpPayload) {
+        payload = member;
+      } else if (value != null) {
+        if (traits.httpHeader) {
+          this.errorHeaderSerializer.write(member, value);
+          const key = traits.httpHeader.toLowerCase();
+          defineErrorProperty(headers, key, this.errorHeaderSerializer.flush());
+        } else if (typeof traits.httpPrefixHeaders === "string") {
+          const entry = member.getValueSchema();
+          // Map values need a header binding for list quoting and media type encoding.
+          const headerValue = NormalizedSchema.of([
+            3,
+            "",
+            "PrefixHeader",
+            0,
+            ["value"],
+            [[entry.getSchema(), { ...entry.getMergedTraits(), httpHeader: "value" }]],
+          ]).getMemberSchema("value");
+          for (const [key, item] of Object.entries(value)) {
+            this.errorHeaderSerializer.write(headerValue, item);
+            const headerName = (traits.httpPrefixHeaders + key).toLowerCase();
+            defineErrorProperty(headers, headerName, this.errorHeaderSerializer.flush());
+          }
+        } else if (!traits.httpResponseCode) {
+          defineErrorProperty(document, name, value);
         }
       }
     }
 
-    this.serializer.write(15 satisfies DocumentSchema, errorBody);
-    const body = this.serializer.flush();
+    if (!payload) {
+      if (Object.keys(document).length || !hasOwn(headers, "content-type")) {
+        defineErrorProperty(headers, "content-type", this.getDefaultContentType());
+      }
+      this.errorSerializer.write(schema, document);
+      response.body = this.errorSerializer.flush();
+      return;
+    }
 
-    return new HttpResponse({
-      statusCode,
-      headers: {
-        "content-type": this.getDefaultContentType(),
-        "x-amzn-errortype": errorName,
-      },
-      body,
-    });
+    const payloadName = payload.getMemberName();
+    const value = hasOwn(members, payloadName) ? members[payloadName] : undefined;
+    if (value == null) {
+      return;
+    }
+    if (!hasOwn(headers, "content-type")) {
+      const contentType =
+        payload.getMergedTraits().mediaType ??
+        (payload.isStringSchema()
+          ? "text/plain"
+          : payload.isBlobSchema()
+            ? "application/octet-stream"
+            : this.getDefaultContentType());
+      defineErrorProperty(headers, "content-type", contentType);
+    }
+    this.errorSerializer.write(payload, value);
+    response.body = this.errorSerializer.flush();
   }
 }

@@ -4,6 +4,8 @@ import type { CodecSettings } from "@smithy/types";
  */
 export type JsonSettings = CodecSettings & {
   jsonName: boolean;
+  /** Limit JSON v2 error serialization to own structure members and map entries. */
+  ownPropertiesOnly?: boolean;
   /**
    * When true, bigInteger and bigDecimal values are serialized as JSON strings
    * to preserve arbitrary precision (Smithy RPCv2 JSON behavior). When false or

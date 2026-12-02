@@ -4,9 +4,11 @@ import type {
   HttpRequest as IHttpRequest,
   HttpResponse as IHttpResponse,
   SerdeFunctions,
+  DocumentSchema,
   StaticOperationSchema,
 } from "@smithy/types";
 import { SerializationException } from "../../validation/errors";
+import { getErrorName, resolveErrorSchema } from "../error-schema";
 import { resolveErrorStatusCode } from "../error-status";
 import { HttpServerProtocol } from "../layer-0-interface-and-base/HttpServerProtocol";
 
@@ -145,17 +147,16 @@ export abstract class RpcServerProtocol extends HttpServerProtocol {
   protected override async serializeError<E extends Error>(
     _operationSchema: StaticOperationSchema,
     _context: SerdeFunctions,
-    error: E
+    error: E,
+    errorSchema = resolveErrorSchema(error)
   ): Promise<IHttpResponse> {
-    const errorName = (error as any).name ?? "UnknownError";
-    const statusCode = resolveErrorStatusCode(error);
-
-    const errorBody: Record<string, any> = {
-      __type: errorName,
-      message: (error as any).message ?? "Unknown error",
+    const statusCode = resolveErrorStatusCode(error, errorSchema);
+    const message = error.message;
+    const errorBody = {
+      __type: getErrorName(error),
+      message: typeof message === "string" ? message : "Unknown error",
     };
-
-    this.serializer.write(15 as any, errorBody); // DocumentSchema = 15
+    this.serializer.write(15 satisfies DocumentSchema, errorBody);
     const body = this.serializer.flush();
 
     return new HttpResponse({

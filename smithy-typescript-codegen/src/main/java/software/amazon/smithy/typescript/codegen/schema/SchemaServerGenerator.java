@@ -98,6 +98,7 @@ public final class SchemaServerGenerator {
         Path schemasPath = Paths.get(".", "src", "schemas", "schemas_0");
         Path modelsPath = Paths.get(".", "src", "models", "models_0");
 
+        writer.addRelativeImport("errorTypeRegistries", null, schemasPath);
         for (OperationShape operation : operations) {
             writer.addRelativeImport(getOperationSchemaVariableName(operation), null, schemasPath);
             writer.addRelativeTypeImport(
@@ -149,7 +150,7 @@ public final class SchemaServerGenerator {
         );
         writer.indent();
         writer.write("SchemaServiceHandlerOptions<Identity, MetricsNative>,");
-        writer.write("$S | $S | $S", "handlers", "operationSchemas", "protocols");
+        writer.write("$S | $S | $S | $S", "handlers", "operationSchemas", "errorTypeRegistries", "protocols");
         writer.dedent();
         writer.openBlock("> & {", "};", () -> {
             writer.openBlock("handlers: {", "};", () -> {
@@ -205,6 +206,7 @@ public final class SchemaServerGenerator {
                     !settings.isDisableDefaultValidation()
                 );
                 writer.write("operationSchemas: OPERATION_SCHEMAS,");
+                writer.write("errorTypeRegistries,");
                 if (hasProtocolDefaults) {
                     writer.write("protocols: protocols ?? createGeneratedProtocolDefaults(),");
                 } else {
