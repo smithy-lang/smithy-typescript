@@ -191,7 +191,12 @@ export class HttpBindingNormalizedSchema extends NormalizedSchema {
 
   public getHttpBindings(): HttpBindingIndex {
     const source = this.getSchema();
-    return typeof source !== "object" || source === null ? EMPTY_BINDINGS : (this.bindings ??= buildHttpBindings(this));
+    // `!source` comes first on purpose: rolldown 1.0.0-beta.32 drops `source`
+    // when the `typeof` check comes first, so every call returns EMPTY_BINDINGS.
+    if (!source || typeof source !== "object") {
+      return EMPTY_BINDINGS;
+    }
+    return (this.bindings ??= buildHttpBindings(this));
   }
 }
 
