@@ -16,6 +16,7 @@ import type {
 
 import { ServiceException } from "../../validation/errors";
 import { resolveErrorStatusCode } from "../error-status";
+import type { HttpServerProtocolOptions } from "../layer-0-interface-and-base/HttpServerProtocol";
 import { RestServerProtocol } from "../layer-1-abstracts/RestServerProtocol";
 
 /**
@@ -51,7 +52,7 @@ export class AwsRestJsonServerProtocol extends RestServerProtocol {
   protected deserializer: ShapeDeserializer<Uint8Array> = this.codec.createDeserializer() as ShapeDeserializer<any>;
   protected stringDeserializer: FromStringShapeDeserializer = new FromStringShapeDeserializer(REST_JSON_SETTINGS);
 
-  public constructor(options: { defaultNamespace: string }) {
+  public constructor(options: HttpServerProtocolOptions) {
     super(options);
   }
 

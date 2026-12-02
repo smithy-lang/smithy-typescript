@@ -5,6 +5,7 @@ import type {
   HttpResponse as IHttpResponse,
   Logger,
   SerdeFunctions,
+  Schema,
   ShapeDeserializer,
   ShapeSerializer,
   StaticOperationSchema,
@@ -17,6 +18,26 @@ import { isSchemaFrameworkException } from "../../validation/errors";
 import { ServiceException } from "../../validation/errors";
 import { NotAcceptableException, UnsupportedMediaTypeException } from "../../validation/errors";
 import { acceptMatches } from "../../validation/accept";
+import { checkJsonDepth } from "../checkDocumentDepth";
+
+/**
+ * Options for HTTP server protocols.
+ * @public
+ */
+export interface HttpServerProtocolOptions {
+  defaultNamespace: string;
+  /**
+   * Maximum request document depth. The root container counts as one level.
+   * CBOR tags and indefinite strings also count as levels.
+   * Applies to JSON and CBOR bodies, including event documents and unmodeled members.
+   * Raw string and blob payloads do not use this limit.
+   * Must be a positive safe integer.
+   * The default is a server safety policy, not a Smithy protocol constraint.
+   * Higher values can exceed the JavaScript runtime stack limit.
+   * @defaultValue 1000
+   */
+  maxNestingDepth?: number;
+}
 
 /**
  * @internal
@@ -42,12 +63,27 @@ export abstract class HttpServerProtocol
   protected abstract serializer: ShapeSerializer<Uint8Array>;
   protected abstract deserializer: ShapeDeserializer<Uint8Array>;
 
-  protected constructor(
-    protected readonly options: {
-      defaultNamespace: string;
-    }
-  ) {
+  protected readonly maxNestingDepth: number;
+
+  protected constructor(protected readonly options: HttpServerProtocolOptions) {
     super();
+    const maxNestingDepth = options.maxNestingDepth === undefined ? 1000 : options.maxNestingDepth;
+    if (!Number.isSafeInteger(maxNestingDepth) || maxNestingDepth < 1) {
+      throw new RangeError("maxNestingDepth must be a positive safe integer.");
+    }
+    this.maxNestingDepth = maxNestingDepth;
+  }
+
+  /**
+   * Checks JSON request documents before the shared codec parses them.
+   * @internal
+   */
+  protected readRequestBody(schema: Schema, bytes: Uint8Array): any {
+    const contentType = this.getDefaultContentType();
+    if (contentType === "application/json" || contentType.startsWith("application/x-amz-json-")) {
+      checkJsonDepth(bytes, this.maxNestingDepth);
+    }
+    return this.deserializer.read(schema, bytes);
   }
 
   public abstract getShapeId(): string;
@@ -263,7 +299,10 @@ export abstract class HttpServerProtocol
     return new EventStreamSerde({
       marshaller,
       serializer: this.serializer as ShapeSerializer<string | Uint8Array>,
-      deserializer: this.deserializer as ShapeDeserializer<string | Uint8Array>,
+      deserializer: {
+        read: (schema, data) => this.readRequestBody(schema, typeof data === "string" ? fromUtf8(data) : data),
+        setSerdeContext: (context) => this.deserializer.setSerdeContext(context),
+      },
       serdeContext: this.serdeContext,
       defaultContentType: this.getDefaultContentType(),
     });

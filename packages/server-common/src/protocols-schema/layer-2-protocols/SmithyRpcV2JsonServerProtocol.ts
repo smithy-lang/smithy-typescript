@@ -22,6 +22,7 @@ import type {
 import { ServiceException, UnsupportedMediaTypeException } from "../../validation/errors";
 import { SerializationException } from "../../validation/errors";
 import { resolveErrorStatusCode } from "../error-status";
+import type { HttpServerProtocolOptions } from "../layer-0-interface-and-base/HttpServerProtocol";
 import { RpcServerProtocol } from "../layer-1-abstracts/RpcServerProtocol";
 
 // Per the SEP, only the last four segments of the path are used for routing:
@@ -92,7 +93,7 @@ export class SmithyRpcV2JsonServerProtocol extends RpcServerProtocol {
    *   replaced by `.`). When omitted, the service-name segment is not checked
    *   (backward compatible).
    */
-  public constructor(options: { defaultNamespace: string; serviceName?: string }) {
+  public constructor(options: HttpServerProtocolOptions & { serviceName?: string }) {
     super(options);
     this.serviceName = options.serviceName;
   }

@@ -1,11 +1,13 @@
-import { CborCodec } from "@smithy/core/cbor";
+import { CborCodec, CborShapeDeserializer2 } from "@smithy/core/cbor";
 import { hasOwn } from "@smithy/core/serde";
 import type {
   HttpRequest as IHttpRequest,
   HttpResponse as IHttpResponse,
   Logger,
+  Schema,
   StaticOperationSchema,
 } from "@smithy/types";
+import type { HttpServerProtocolOptions } from "../layer-0-interface-and-base/HttpServerProtocol";
 import { RpcServerProtocol } from "../layer-1-abstracts/RpcServerProtocol";
 import { SerializationException } from "../../validation/errors";
 
@@ -24,8 +26,23 @@ export class SmithyRpcV2CborServerProtocol extends RpcServerProtocol {
   protected serializer = this.codec.createSerializer();
   protected deserializer = this.codec.createDeserializer();
 
-  public constructor(options: { defaultNamespace: string }) {
+  public constructor(options: HttpServerProtocolOptions) {
     super(options);
+  }
+
+  /**
+   * Enforces depth inside the CBOR decoder before it enters each container.
+   * Decoder input errors produce a controlled client error. Internal errors retain their identity.
+   */
+  protected override readRequestBody(schema: Schema, bytes: Uint8Array): any {
+    try {
+      return this.deserializer.read(schema, bytes, this.maxNestingDepth);
+    } catch (error) {
+      if (CborShapeDeserializer2.isDecodingError(error)) {
+        throw new SerializationException();
+      }
+      throw error;
+    }
   }
 
   public override getShapeId(): string {

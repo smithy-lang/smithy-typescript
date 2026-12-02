@@ -60,7 +60,7 @@ export abstract class RpcServerProtocol extends HttpServerProtocol {
       return {} as Input;
     }
 
-    const input = await this.deserializer.read(ns, bytes);
+    const input = await this.readRequestBody(ns, bytes);
     return (input ?? {}) as Input;
   }
 
