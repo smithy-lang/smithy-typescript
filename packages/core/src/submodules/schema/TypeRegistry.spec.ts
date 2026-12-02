@@ -134,6 +134,72 @@ describe(TypeRegistry.name, () => {
     });
   });
 
+  describe("getErrorSchema", () => {
+    it("resolves each package's prototype when two packages register the same shape ID", () => {
+      const first = new TypeRegistry("com.err.packages");
+      const second = new TypeRegistry(first.namespace);
+      const firstSchema: StaticErrorSchema = [-3, first.namespace, "Shared", 0, ["first"], [0]];
+      const secondSchema: StaticErrorSchema = [-3, first.namespace, "Shared", 0, ["second"], [0]];
+      class First extends Error {}
+      class Second extends Error {}
+      class Derived extends Second {}
+      class Unregistered extends Error {}
+
+      first.registerError(firstSchema, First);
+      second.registerError(secondSchema, Second);
+      first.registerError(secondSchema, Unregistered);
+
+      expect(TypeRegistry.getErrorSchema(new First())).toBe(firstSchema);
+      expect(TypeRegistry.getErrorSchema(new Derived())).toBe(secondSchema);
+      expect(TypeRegistry.getErrorSchema(new Unregistered())).toBeUndefined();
+      expect(TypeRegistry.getErrorSchema(new Error())).toBeUndefined();
+      expect(first.getSchema("Shared")).toBe(firstSchema);
+      expect(first.getErrorCtor(secondSchema)).toBeUndefined();
+
+      second.clear();
+      expect(TypeRegistry.getErrorSchema(new Second())).toBeUndefined();
+      expect(TypeRegistry.getErrorSchema(new First())).toBe(firstSchema);
+      first.clear();
+    });
+
+    it("uses the nearest registered prototype until its last registry clears it", () => {
+      const namespace = "com.err.copies";
+      const original = new TypeRegistry(namespace);
+      const copy = new TypeRegistry(namespace);
+      const baseSchema: StaticErrorSchema = [-3, namespace, "Base", 0, [], []];
+      const leafSchema: StaticErrorSchema = [-3, namespace, "Leaf", 0, [], []];
+      class Base extends Error {}
+      class Leaf extends Base {}
+
+      original.registerError(baseSchema, Base);
+      original.registerError(leafSchema, Leaf);
+      copy.copyFrom(original);
+      original.clear();
+      original.registerError(baseSchema, Base);
+
+      expect(TypeRegistry.getErrorSchema(new Leaf())).toBe(leafSchema);
+      copy.clear();
+      expect(TypeRegistry.getErrorSchema(new Leaf())).toBe(baseSchema);
+      original.clear();
+      expect(TypeRegistry.getErrorSchema(new Leaf())).toBeUndefined();
+    });
+
+    it("resolves registrations supplied to the registry constructor", () => {
+      const namespace = "com.err.injected";
+      const schema: StaticErrorSchema = [-3, namespace, "Injected", 0, [], []];
+      class Injected extends Error {}
+      const schemas = new globalThis.Map([[`${namespace}#Injected`, schema]]);
+      const exceptions = new globalThis.Map([[schema, Injected]]);
+      const registry = new TypeRegistry(namespace, schemas, exceptions);
+      const alias = new TypeRegistry(namespace, schemas, exceptions);
+
+      expect(TypeRegistry.getErrorSchema(new Injected())).toBe(schema);
+      registry.clear();
+      expect(alias.getErrorCtor(schema)).toBeUndefined();
+      expect(TypeRegistry.getErrorSchema(new Injected())).toBeUndefined();
+    });
+  });
+
   describe("unqualified shapeId lookup", () => {
     it("resolves an unqualified name when there is exactly one matching schema", () => {
       const tr = TypeRegistry.for("com.unrelated");

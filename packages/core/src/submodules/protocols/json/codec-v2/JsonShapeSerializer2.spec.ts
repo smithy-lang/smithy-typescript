@@ -2,6 +2,7 @@ import { NumericValue } from "@smithy/core/serde";
 import type {
   StaticSimpleSchema,
   StaticStructureSchema,
+  StaticUnionSchema,
   TimestampDateTimeSchema,
   TimestampEpochSecondsSchema,
   TimestampHttpDateSchema,
@@ -95,6 +96,16 @@ describe(JsonShapeSerializer2.name, () => {
   // ─── String escaping ──────────────────────────────────────────────────────
 
   describe("string escaping", () => {
+    it("encodes a JSON member alias as an escaped UTF-8 string", () => {
+      const alias = 'café "menu"\\\n';
+      const schema: StaticStructureSchema = [3, "test", "Order", 0, ["name"], [[0, { jsonName: alias }]]];
+
+      serializer.write(schema, { name: "lunch" });
+
+      const json = new TextDecoder("utf-8", { fatal: true }).decode(serializer.flush());
+      expect(JSON.parse(json)).toEqual({ [alias]: "lunch" });
+    });
+
     it("escapes all JSON control characters", () => {
       const docSchema = 15;
       const data = {
@@ -271,6 +282,28 @@ describe(JsonShapeSerializer2.name, () => {
     it("serializes NaN as quoted string", () => {
       serializer.write(widget, { scalar: NaN });
       expect(JSON.parse(decode(serializer.flush()))).toEqual({ scalar: "NaN" });
+    });
+
+    it("does not invoke inherited hooks when encoding numeric list specials", () => {
+      const values = [Infinity, -Infinity, NaN];
+      Object.setPrototypeOf(values, null);
+      const previous = Object.getOwnPropertyDescriptor(Array.prototype, "toJSON");
+      let result: string;
+      try {
+        Object.defineProperty(Array.prototype, "toJSON", {
+          configurable: true,
+          value: () => ({ internalDebug: "private array prototype data" }),
+        });
+        serializer.write([1, "test", "Numbers", 0, 1], values);
+        result = decode(serializer.flush());
+      } finally {
+        if (previous) {
+          Object.defineProperty(Array.prototype, "toJSON", previous);
+        } else {
+          delete (Array.prototype as any).toJSON;
+        }
+      }
+      expect(result).toBe('["Infinity","-Infinity","NaN"]');
     });
 
     it("serializes bigint as raw numeric literal", () => {
@@ -453,6 +486,31 @@ describe(JsonShapeSerializer2.name, () => {
   // ─── Union serialization ──────────────────────────────────────────────────
 
   describe("union serialization", () => {
+    it.each([
+      [true, "caption", "label"],
+      [false, "label", "caption"],
+    ] as const)(
+      "excludes declared wire names from unknown variants with jsonName set to %s",
+      (jsonName, declared, unknown) => {
+        const choice: StaticUnionSchema = [4, "test", "Choice", 0, ["label"], [[0, { jsonName: "caption" }]]];
+        const writer = new JsonShapeSerializer2({ ...settings, jsonName });
+
+        writer.write(choice, { $unknown: [declared, "first"] });
+        expect(JSON.parse(decode(writer.flush()))).toEqual({});
+
+        writer.write(choice, { $unknown: [unknown, "second"] });
+        expect(JSON.parse(decode(writer.flush()))).toEqual({ [unknown]: "second" });
+      }
+    );
+
+    it("preserves the wire name and a null document value in an unknown variant", () => {
+      const key = 'café "order"';
+      serializer.write(unionStruct, { union: { $unknown: [key, null] } });
+
+      const json = new TextDecoder("utf-8", { fatal: true }).decode(serializer.flush());
+      expect(JSON.parse(json)).toEqual({ union: { [key]: null } });
+    });
+
     it("serializes $unknown union members", () => {
       serializer.write(unionStruct, {
         union: {

@@ -167,9 +167,7 @@ export class JsonShapeSerializer2 extends SerdeContextConfig implements ShapeSer
 
   /**
    * Write a quoted ASCII string with no escape checking.
-   * Used for struct member keys (jsonName or model names) which are
-   * guaranteed to be safe ASCII identifiers. No control chars, quotes,
-   * backslashes, or non-ASCII.
+   * Used for Smithy identifiers and other values known to contain safe ASCII.
    * Ensures extra room for surrounding structural chars (comma, colon).
    */
   protected writeAsciiQuoted(s: string): void {
@@ -494,20 +492,18 @@ export class JsonShapeSerializer2 extends SerdeContextConfig implements ShapeSer
         writtenKeys.add(memberName);
         writtenKeys.add(targetKey);
       }
-      this.writeAsciiQuoted(targetKey);
+      if (targetKey === memberName) {
+        this.writeAsciiQuoted(memberName);
+      } else {
+        this.writeJsonString(targetKey);
+        this.ensure(1);
+      }
       this.json[this.i++] = COLON;
       this.writeValue(memberSchema, item, ns);
     }
 
     if (!wroteAny && ns.isUnionSchema()) {
-      const { $unknown } = value as any;
-      if (Array.isArray($unknown)) {
-        const [k, v] = $unknown;
-        this.writeAsciiQuoted(k);
-        this.ensure(1);
-        this.json[this.i++] = COLON;
-        this.writeValue(15 satisfies DocumentSchema, v, ns);
-      }
+      this.writeUnknownUnionMember(ns, value.$unknown);
     } else if (hasType) {
       // Write extra document members not covered by the struct schema.
       for (const k in value) {
@@ -530,6 +526,26 @@ export class JsonShapeSerializer2 extends SerdeContextConfig implements ShapeSer
 
     this.ensure(1);
     this.json[this.i++] = CLOSE_BRACE;
+  }
+
+  private writeUnknownUnionMember(ns: NormalizedSchema, tuple: unknown): void {
+    if (!Array.isArray(tuple) || tuple.length !== 2) {
+      return;
+    }
+    const key = tuple[0];
+    if (typeof key !== "string") {
+      return;
+    }
+    for (const [name, member] of ns.structIterator()) {
+      const wireName = this.settings.jsonName ? (member.getMergedTraits().jsonName ?? name) : name;
+      if (key === wireName) {
+        return;
+      }
+    }
+    this.writeJsonString(key);
+    this.ensure(1);
+    this.json[this.i++] = COLON;
+    this.writeValue(15 satisfies DocumentSchema, tuple[1], undefined);
   }
 
   protected writeList(ns: NormalizedSchema, value: unknown[], isDocument?: boolean): void {
@@ -563,6 +579,7 @@ export class JsonShapeSerializer2 extends SerdeContextConfig implements ShapeSer
               out.push(v);
             }
           }
+          Object.setPrototypeOf(out, null);
           json = JSON.stringify(out);
         }
         this.ensure(json.length * 3);

@@ -3,8 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { JsonCodec2 } from "@aws-sdk/core/protocols";
-import { HttpResponse } from "@smithy/core/protocols";
+import { HttpResponse, JsonCodec2 } from "@smithy/core/protocols";
 import { hasOwn } from "@smithy/core/serde";
 import type {
   DocumentSchema,
@@ -17,7 +16,8 @@ import type {
   StaticOperationSchema,
 } from "@smithy/types";
 
-import { ServiceException, UnsupportedMediaTypeException } from "../../validation/errors";
+import { UnsupportedMediaTypeException } from "../../validation/errors";
+import { getErrorMessage, getErrorName, getModeledErrorBody, resolveErrorSchema } from "../error-schema";
 import { resolveErrorStatusCode } from "../error-status";
 import { RpcServerProtocol } from "../layer-1-abstracts/RpcServerProtocol";
 
@@ -173,31 +173,25 @@ export class AwsJsonRpcServerProtocol extends RpcServerProtocol {
     _context: SerdeFunctions,
     error: E
   ): Promise<IHttpResponse> {
-    const errorName = (error as any).name ?? "UnknownError";
-    const statusCode = resolveErrorStatusCode(error);
+    const errorName = getErrorName(error);
+    const errorSchema = resolveErrorSchema(error);
+    const statusCode = resolveErrorStatusCode(error, errorSchema);
 
     // For 1.0, use the full shape ID; for 1.1, use only the shape name.
     const namespace = (this as any).options?.defaultNamespace;
     const errorType = this.isVersion1_1 ? errorName : namespace ? `${namespace}#${errorName}` : errorName;
 
-    const errorBody: Record<string, any> = {
+    const errorBody: Record<string, any> = Object.assign(Object.create(null), {
       __type: errorType,
-    };
+    });
 
-    if ((error as any).message) {
-      errorBody.message = (error as any).message;
+    if (errorSchema) {
+      Object.assign(errorBody, getModeledErrorBody(errorSchema, error));
+    } else {
+      errorBody.message = getErrorMessage(error);
     }
 
-    // Include additional modeled members from ServiceException instances.
-    if (error instanceof ServiceException) {
-      for (const [key, value] of Object.entries(error)) {
-        if (key !== "name" && key !== "$fault" && key !== "$metadata" && key !== "message" && value !== undefined) {
-          errorBody[key] = value;
-        }
-      }
-    }
-
-    this.serializer.write(15 satisfies DocumentSchema, errorBody);
+    this.serializer.write(errorSchema ?? (15 satisfies DocumentSchema), errorBody);
     const body = this.serializer.flush();
 
     return new HttpResponse({

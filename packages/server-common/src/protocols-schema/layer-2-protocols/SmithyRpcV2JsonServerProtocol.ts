@@ -4,9 +4,8 @@
  */
 
 import { HttpResponse, JsonCodec2 } from "@smithy/core/protocols";
-import type { JsonShapeSerializer2 } from "@smithy/core/protocols";
 import { hasOwn } from "@smithy/core/serde";
-import { NormalizedSchema, TypeRegistry } from "@smithy/core/schema";
+import { NormalizedSchema } from "@smithy/core/schema";
 import type {
   DocumentSchema,
   HttpRequest as IHttpRequest,
@@ -15,12 +14,12 @@ import type {
   SerdeFunctions,
   ShapeDeserializer,
   ShapeSerializer,
-  StaticErrorSchema,
   StaticOperationSchema,
 } from "@smithy/types";
 
-import { ServiceException, UnsupportedMediaTypeException } from "../../validation/errors";
+import { UnsupportedMediaTypeException } from "../../validation/errors";
 import { SerializationException } from "../../validation/errors";
+import { getErrorMessage, getErrorName, getModeledErrorBody, resolveErrorSchema } from "../error-schema";
 import { resolveErrorStatusCode } from "../error-status";
 import { RpcServerProtocol } from "../layer-1-abstracts/RpcServerProtocol";
 
@@ -289,65 +288,28 @@ export class SmithyRpcV2JsonServerProtocol extends RpcServerProtocol {
     // encoding (so typed members like bigInteger/bigDecimal/blob/timestamp are
     // serialized according to the RPCv2 JSON representation rather than as raw
     // JS values).
-    const errorSchema = this.resolveErrorSchema(error);
+    const errorSchema = resolveErrorSchema(error);
 
-    // Status precedence: explicit runtime status, then the modeled @httpError
-    // trait, then the client/server fault default. When the concrete schema is
-    // resolved, read @httpError from it so the status matches __type and the
-    // serialized members; otherwise defer to the shared resolver.
-    let statusCode: number;
-    if (errorSchema) {
-      const traits = NormalizedSchema.of(errorSchema).getOwnTraits();
-      const runtimeStatus = (error as any).$metadata?.httpStatusCode ?? (error as any).statusCode;
-      const fault = (error as any).$fault ?? traits.error;
-      statusCode =
-        typeof runtimeStatus === "number"
-          ? runtimeStatus
-          : typeof traits.httpError === "number"
-            ? traits.httpError
-            : fault === "client"
-              ? 400
-              : 500;
-    } else {
-      statusCode = resolveErrorStatusCode(error);
-    }
+    const statusCode = resolveErrorStatusCode(error, errorSchema);
 
     let body: Uint8Array;
     if (errorSchema) {
-      const errorObject: Record<string, any> = {};
-      if ((error as any).message !== undefined) {
-        errorObject.message = (error as any).message;
-      }
-      const ns = NormalizedSchema.of(errorSchema);
-      for (const [memberName] of ns.structIterator()) {
-        const value = (error as any)[memberName];
-        if (value !== undefined) {
-          errorObject[memberName] = value;
-        }
-      }
-      // writeDiscriminatedDocument serializes the struct with its schema and
-      // injects __type as the schema's absolute Shape ID (namespace#name).
-      (this.serializer as unknown as JsonShapeSerializer2).writeDiscriminatedDocument(errorSchema, errorObject);
+      const errorObject = Object.assign(Object.create(null), getModeledErrorBody(errorSchema, error), {
+        __type: NormalizedSchema.of(errorSchema).getName(true),
+      });
+      // Preserve the existing discriminator through the schema writer.
+      // Unlike writeDiscriminatedDocument, this also handles an empty shape.
+      this.serializer.write(errorSchema, errorObject);
       body = this.serializer.flush();
     } else {
       // Unmodeled / framework error: fall back to a bare document body. Without
       // a schema the best available discriminator is the runtime error name,
       // qualified with the service's default namespace when not already absolute.
-      const errorName = (error as any).name ?? "UnknownError";
+      const errorName = getErrorName(error);
       const namespace = (this as any).options?.defaultNamespace;
       const errorType = errorName.includes("#") ? errorName : namespace ? `${namespace}#${errorName}` : errorName;
 
-      const errorBody: Record<string, any> = { __type: errorType };
-      if ((error as any).message) {
-        errorBody.message = (error as any).message;
-      }
-      if (error instanceof ServiceException) {
-        for (const [key, value] of Object.entries(error)) {
-          if (key !== "name" && key !== "$fault" && key !== "$metadata" && key !== "message" && value !== undefined) {
-            errorBody[key] = value;
-          }
-        }
-      }
+      const errorBody = { __type: errorType, message: getErrorMessage(error) };
       this.serializer.write(15 satisfies DocumentSchema, errorBody);
       body = this.serializer.flush();
     }
@@ -360,40 +322,6 @@ export class SmithyRpcV2JsonServerProtocol extends RpcServerProtocol {
       },
       body,
     });
-  }
-
-  /**
-   * Resolves the concrete modeled error schema for a thrown error.
-   *
-   * Walks the error's prototype chain from its own class upward and, at each
-   * level, looks for a registered error whose constructor prototype is exactly
-   * that level. This returns the most specific registered schema (the error's
-   * own class), falling back to the nearest registered ancestor only when the
-   * error's own class is not registered. An `isPrototypeOf` match is not used
-   * because it is also true for every ancestor (e.g. the service base
-   * exception), so registration order could select the base schema instead.
-   *
-   * @returns the matching StaticErrorSchema, or undefined for unmodeled errors.
-   */
-  private resolveErrorSchema(error: object): StaticErrorSchema | undefined {
-    const isStaticErrorSchema = (schema: unknown): schema is StaticErrorSchema =>
-      Array.isArray(schema) && schema[0] === -3;
-
-    for (
-      let proto = Object.getPrototypeOf(error);
-      proto && proto !== Error.prototype && proto !== Object.prototype;
-      proto = Object.getPrototypeOf(proto)
-    ) {
-      for (const registry of TypeRegistry.registries.values()) {
-        const match = registry.find(
-          (schema) => isStaticErrorSchema(schema) && registry.getErrorCtor(schema)?.prototype === proto
-        );
-        if (isStaticErrorSchema(match)) {
-          return match;
-        }
-      }
-    }
-    return undefined;
   }
 
   /**

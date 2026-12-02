@@ -10,6 +10,10 @@ import type { ErrorSchema } from "./schemas/ErrorSchema";
 export class TypeRegistry {
   public static readonly registries = new Map<string, TypeRegistry>();
 
+  // Count explicit registrations. An error class can outlive a registry that copied its schema.
+  private static readonly errorSchemas = new WeakMap<object, Map<StaticErrorSchema, number>>();
+  private static readonly indexedExceptions = new WeakSet<Map<StaticErrorSchema, any>>();
+
   public constructor(
     public readonly namespace: string,
     private schemas: Map<string, ISchema> = new Map(),
@@ -23,6 +27,32 @@ export class TypeRegistry {
        */
       TypeRegistry.registries.set(namespace, this);
     }
+    if (!TypeRegistry.indexedExceptions.has(exceptions)) {
+      TypeRegistry.indexedExceptions.add(exceptions);
+      for (const [schema, ctor] of exceptions) {
+        TypeRegistry.addErrorSchema(schema, ctor);
+      }
+    }
+  }
+
+  /**
+   * Returns the schema of the nearest registered error prototype.
+   * Each generated package can register its own class for the same shape ID.
+   *
+   * @internal
+   */
+  public static getErrorSchema(error: object): StaticErrorSchema | undefined {
+    for (
+      let proto = Object.getPrototypeOf(error);
+      proto && proto !== Error.prototype && proto !== Object.prototype;
+      proto = Object.getPrototypeOf(proto)
+    ) {
+      const schemas = TypeRegistry.errorSchemas.get(proto);
+      if (schemas?.size) {
+        return schemas.keys().next().value;
+      }
+    }
+    return undefined;
   }
 
   /**
@@ -49,6 +79,7 @@ export class TypeRegistry {
     for (const [k, v] of other.exceptions) {
       if (!exceptions.has(k)) {
         exceptions.set(k, v);
+        TypeRegistry.addErrorSchema(k, v);
       }
     }
   }
@@ -107,6 +138,7 @@ export class TypeRegistry {
       if (!r.schemas.has(qualifiedName) && !r.exceptions.has($error)) {
         r.schemas.set(qualifiedName, $error);
         r.exceptions.set($error, ctor);
+        TypeRegistry.addErrorSchema($error, ctor);
       }
     }
   }
@@ -167,8 +199,35 @@ export class TypeRegistry {
    * Unloads the current TypeRegistry.
    */
   public clear() {
+    for (const [schema, ctor] of this.exceptions) {
+      const schemas = TypeRegistry.errorSchemas.get(ctor?.prototype);
+      if (schemas) {
+        const count = schemas.get(schema) ?? 0;
+        if (count > 1) {
+          schemas.set(schema, count - 1);
+        } else {
+          schemas.delete(schema);
+        }
+      }
+    }
     this.schemas.clear();
     this.exceptions.clear();
+  }
+
+  private static addErrorSchema(schema: StaticErrorSchema, ctor: any) {
+    if (!Array.isArray(schema) || schema[0] !== -3) {
+      return;
+    }
+    const proto = ctor?.prototype;
+    if (!proto || typeof proto !== "object" || proto === Error.prototype || proto === Object.prototype) {
+      return;
+    }
+    let schemas = TypeRegistry.errorSchemas.get(proto);
+    if (!schemas) {
+      schemas = new Map();
+      TypeRegistry.errorSchemas.set(proto, schemas);
+    }
+    schemas.set(schema, (schemas.get(schema) ?? 0) + 1);
   }
 
   private normalizeShapeId(shapeId: string) {
