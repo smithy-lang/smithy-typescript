@@ -2,7 +2,7 @@ import { CredentialsProviderError } from "@smithy/core/config";
 import { afterEach, beforeEach, describe, expect, test as it, vi } from "vitest";
 
 import { InstanceMetadataV1FallbackError } from "./error/InstanceMetadataV1FallbackError";
-import { fromInstanceMetadata } from "./fromInstanceMetadata";
+import { fromInstanceMetadata, fromInstanceMetadataSource } from "./fromInstanceMetadata";
 import { fromImdsCredentials, isImdsCredentials } from "./remoteProvider/ImdsCredentials";
 import { providerConfigFromInit } from "./remoteProvider/RemoteProviderInit";
 import { httpRequest } from "./remoteProvider/httpRequest";
@@ -88,6 +88,49 @@ describe("fromInstanceMetadata", () => {
     expect(httpRequest).toHaveBeenNthCalledWith(3, {
       ...mockProfileRequestOptions,
       path: `${mockProfileRequestOptions.path}${mockProfile}`,
+    });
+  });
+
+  describe("fromInstanceMetadataSource", () => {
+    beforeEach(() => {
+      vi.mocked(retry).mockImplementation((fn: any) => fn());
+    });
+
+    it("fetches credentials without static stability", async () => {
+      vi.mocked(httpRequest)
+        .mockResolvedValueOnce(mockToken as any)
+        .mockResolvedValueOnce(mockProfile as any)
+        .mockResolvedValueOnce(JSON.stringify(mockImdsCreds) as any);
+      vi.mocked(fromImdsCredentials).mockReturnValue(mockCreds);
+
+      await expect(fromInstanceMetadataSource()()).resolves.toEqual(mockCreds);
+      expect(staticStabilityProvider).not.toHaveBeenCalled();
+      expect(httpRequest).toHaveBeenCalledTimes(3);
+    });
+
+    it("returns expired credentials without extending their expiration", async () => {
+      const expired = { ...mockCreds, expiration: new Date(Date.now() - 60_000) };
+      vi.mocked(httpRequest)
+        .mockResolvedValueOnce(mockToken as any)
+        .mockResolvedValueOnce(mockProfile as any)
+        .mockResolvedValueOnce(JSON.stringify(mockImdsCreds) as any);
+      vi.mocked(fromImdsCredentials).mockReturnValue(expired);
+
+      await expect(fromInstanceMetadataSource()()).resolves.toEqual(expired);
+    });
+
+    it("throws when a fetch fails, even after an earlier one succeeded", async () => {
+      const error = new Error("IMDS unavailable");
+      vi.mocked(httpRequest)
+        .mockResolvedValueOnce(mockToken as any)
+        .mockResolvedValueOnce(mockProfile as any)
+        .mockResolvedValueOnce(JSON.stringify(mockImdsCreds) as any)
+        .mockRejectedValue(error);
+      vi.mocked(fromImdsCredentials).mockReturnValue(mockCreds);
+      const provider = fromInstanceMetadataSource();
+      await provider();
+
+      await expect(provider()).rejects.toBe(error);
     });
   });
 
