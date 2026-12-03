@@ -10,7 +10,7 @@ export {
 /**
  * @internal
  */
-export { fromInstanceMetadata } from "./fromInstanceMetadata";
+export { fromInstanceMetadata, fromInstanceMetadataSource } from "./fromInstanceMetadata";
 /**
  * @internal
  */

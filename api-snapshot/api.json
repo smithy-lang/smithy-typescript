@@ -587,6 +587,7 @@
     "ENV_CMDS_RELATIVE_URI": "string",
     "fromContainerMetadata": "function",
     "fromInstanceMetadata": "function",
+    "fromInstanceMetadataSource": "function",
     "getInstanceMetadataEndpoint": "function",
     "httpRequest": "function",
     "InstanceMetadataCredentials": "type(interface)",
