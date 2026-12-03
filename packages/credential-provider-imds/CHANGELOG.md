@@ -1,5 +1,20 @@
 # Change Log
 
+## 4.6.0
+
+### Minor Changes
+
+- 88be45b: Add `fromInstanceMetadataSource`, an IMDS credential provider without static stability.
+
+### Patch Changes
+
+- Updated dependencies [9c7c01b]
+- Updated dependencies [fdf3ab7]
+- Updated dependencies [f7a00ae]
+- Updated dependencies [e51e936]
+  - @smithy/core@3.42.0
+  - @smithy/types@4.21.0
+
 ## 4.5.2
 
 ### Patch Changes

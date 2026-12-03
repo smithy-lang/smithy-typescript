@@ -1,5 +1,17 @@
 # Change Log
 
+## 5.7.6
+
+### Patch Changes
+
+- c2e4461: Include query keys named after Object prototype properties in canonical request signatures.
+- Updated dependencies [9c7c01b]
+- Updated dependencies [fdf3ab7]
+- Updated dependencies [f7a00ae]
+- Updated dependencies [e51e936]
+  - @smithy/core@3.42.0
+  - @smithy/types@4.21.0
+
 ## 5.7.5
 
 ### Patch Changes
