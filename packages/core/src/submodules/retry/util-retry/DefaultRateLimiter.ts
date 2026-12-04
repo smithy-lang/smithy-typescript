@@ -146,8 +146,12 @@ export class DefaultRateLimiter implements RateLimiter {
     this.updateTokenBucketRate(newRate);
   }
 
+  /**
+   * Reads a monotonic clock. Every timestamp here is only compared with another
+   * one, and the wall clock (Date.now) can be set back, which would stall sends.
+   */
   private getCurrentTimeInSeconds() {
-    return Date.now() / 1000;
+    return performance.now() / 1000;
   }
 
   private async acquireTokenBucket(amount: number) {

@@ -29,11 +29,11 @@ describe(DefaultRateLimiter.name, () => {
       [2, 2000],
     ])("timestamp: %d, delay: %d", async (timestamp, delay) => {
       const spy = vi.spyOn(DefaultRateLimiter as any, "setTimeoutFn");
-      vi.spyOn(Date, "now").mockImplementation(() => 0);
+      vi.spyOn(performance, "now").mockImplementation(() => 0);
       const rateLimiter = new DefaultRateLimiter();
 
       vi.mocked(isThrottlingError).mockReturnValueOnce(true);
-      vi.spyOn(Date, "now").mockImplementation(() => timestamp * 1000);
+      vi.spyOn(performance, "now").mockImplementation(() => timestamp * 1000);
       rateLimiter.updateClientSendingRate({});
 
       rateLimiter.getSendToken();
@@ -52,12 +52,12 @@ describe(DefaultRateLimiter.name, () => {
       [10, 21.26626836],
       [11, 36.42599853],
     ])("timestamp: %d, calculatedRate: %d", (timestamp, calculatedRate) => {
-      vi.spyOn(Date, "now").mockImplementation(() => 0);
+      vi.spyOn(performance, "now").mockImplementation(() => 0);
       const rateLimiter = new DefaultRateLimiter();
       rateLimiter["lastMaxRate"] = 10;
       rateLimiter["lastThrottleTime"] = 5;
 
-      vi.spyOn(Date, "now").mockImplementation(() => timestamp * 1000);
+      vi.spyOn(performance, "now").mockImplementation(() => timestamp * 1000);
 
       const cubicSuccessSpy = vi.spyOn(DefaultRateLimiter.prototype as any, "cubicSuccess");
       rateLimiter.updateClientSendingRate({});
@@ -73,13 +73,13 @@ describe(DefaultRateLimiter.name, () => {
       [8, 0.07],
       [9, 0.06222222],
     ])("timestamp: %d, calculatedRate: %d", (timestamp, calculatedRate) => {
-      vi.spyOn(Date, "now").mockImplementation(() => 0);
+      vi.spyOn(performance, "now").mockImplementation(() => 0);
       const rateLimiter = new DefaultRateLimiter();
       rateLimiter["lastMaxRate"] = 10;
       rateLimiter["lastThrottleTime"] = 5;
 
       vi.mocked(isThrottlingError).mockReturnValueOnce(true);
-      vi.spyOn(Date, "now").mockImplementation(() => timestamp * 1000);
+      vi.spyOn(performance, "now").mockImplementation(() => timestamp * 1000);
       const cubicThrottleSpy = vi.spyOn(DefaultRateLimiter.prototype as any, "cubicThrottle");
       rateLimiter.updateClientSendingRate({});
       expect(cubicThrottleSpy).toHaveLastReturnedWith(calculatedRate);
@@ -91,7 +91,7 @@ describe(DefaultRateLimiter.name, () => {
       "@smithy/service-error-classification"
     );
 
-    vi.spyOn(Date, "now").mockImplementation(() => 0);
+    vi.spyOn(performance, "now").mockImplementation(() => 0);
 
     for (const error of [
       { name: "ThrottlingStatusCodeException", $metadata: { httpStatusCode: 429 } },
@@ -99,17 +99,17 @@ describe(DefaultRateLimiter.name, () => {
     ]) {
       const rateLimiter = new DefaultRateLimiter();
       vi.mocked(isThrottlingError).mockImplementation(realIsThrottlingError);
-      vi.spyOn(Date, "now").mockImplementation(() => 1000);
+      vi.spyOn(performance, "now").mockImplementation(() => 1000);
       rateLimiter.updateClientSendingRate({ errorType: "TRANSIENT", error } as any);
       expect(rateLimiter["enabled"]).toBe(true);
     }
   });
 
   it("treats a RetryErrorInfo with errorType THROTTLING as a throttling error", () => {
-    vi.spyOn(Date, "now").mockImplementation(() => 0);
+    vi.spyOn(performance, "now").mockImplementation(() => 0);
     const rateLimiter = new DefaultRateLimiter();
 
-    vi.spyOn(Date, "now").mockImplementation(() => 1000);
+    vi.spyOn(performance, "now").mockImplementation(() => 1000);
     rateLimiter.updateClientSendingRate({ errorType: "THROTTLING" });
 
     expect(rateLimiter["enabled"]).toBe(true);
@@ -118,12 +118,12 @@ describe(DefaultRateLimiter.name, () => {
 
   describe("acquireTokenBucket re-checks after sleep", () => {
     it("availableTokens is never negative after acquire", async () => {
-      vi.spyOn(Date, "now").mockImplementation(() => 0);
+      vi.spyOn(performance, "now").mockImplementation(() => 0);
       const rateLimiter = new DefaultRateLimiter();
 
       // Enable the rate limiter with a throttle.
       vi.mocked(isThrottlingError).mockReturnValueOnce(true);
-      vi.spyOn(Date, "now").mockImplementation(() => 1000);
+      vi.spyOn(performance, "now").mockImplementation(() => 1000);
       rateLimiter.updateClientSendingRate({});
 
       // Drain tokens to force a sleep path.
@@ -133,7 +133,7 @@ describe(DefaultRateLimiter.name, () => {
 
       // Time advances during the sleep so refill provides tokens.
       let now = 1000;
-      vi.spyOn(Date, "now").mockImplementation(() => now);
+      vi.spyOn(performance, "now").mockImplementation(() => now);
       const spy = vi.spyOn(DefaultRateLimiter as any, "setTimeoutFn");
       spy.mockImplementation((resolve: any) => {
         now += 200; // 200ms passes during sleep
@@ -145,12 +145,12 @@ describe(DefaultRateLimiter.name, () => {
     });
 
     it("loops when fill rate decreases during sleep", async () => {
-      vi.spyOn(Date, "now").mockImplementation(() => 0);
+      vi.spyOn(performance, "now").mockImplementation(() => 0);
       const rateLimiter = new DefaultRateLimiter();
 
       // Enable the rate limiter.
       vi.mocked(isThrottlingError).mockReturnValueOnce(true);
-      vi.spyOn(Date, "now").mockImplementation(() => 1000);
+      vi.spyOn(performance, "now").mockImplementation(() => 1000);
       rateLimiter.updateClientSendingRate({});
 
       rateLimiter["availableTokens"] = 0;
@@ -159,7 +159,7 @@ describe(DefaultRateLimiter.name, () => {
       rateLimiter["lastTimestamp"] = 1;
 
       let now = 1000;
-      vi.spyOn(Date, "now").mockImplementation(() => now);
+      vi.spyOn(performance, "now").mockImplementation(() => now);
 
       let callCount = 0;
       const spy = vi.spyOn(DefaultRateLimiter as any, "setTimeoutFn");
@@ -183,12 +183,12 @@ describe(DefaultRateLimiter.name, () => {
     });
 
     it("refills token bucket after each sleep iteration", async () => {
-      vi.spyOn(Date, "now").mockImplementation(() => 0);
+      vi.spyOn(performance, "now").mockImplementation(() => 0);
       const rateLimiter = new DefaultRateLimiter();
 
       // Enable the rate limiter.
       vi.mocked(isThrottlingError).mockReturnValueOnce(true);
-      vi.spyOn(Date, "now").mockImplementation(() => 1000);
+      vi.spyOn(performance, "now").mockImplementation(() => 1000);
       rateLimiter.updateClientSendingRate({});
 
       rateLimiter["availableTokens"] = 0;
@@ -197,7 +197,7 @@ describe(DefaultRateLimiter.name, () => {
       rateLimiter["lastTimestamp"] = 1;
 
       let now = 1000;
-      vi.spyOn(Date, "now").mockImplementation(() => now);
+      vi.spyOn(performance, "now").mockImplementation(() => now);
 
       const refillSpy = vi.spyOn(rateLimiter as any, "refillTokenBucket");
       const spy = vi.spyOn(DefaultRateLimiter as any, "setTimeoutFn");
@@ -213,8 +213,45 @@ describe(DefaultRateLimiter.name, () => {
     });
   });
 
+  it("does not stall sends when the system clock is set back", async () => {
+    // Elapsed time keeps moving forward while the wall clock is stepped back
+    // by 30 seconds, as an NTP correction or a manual clock change does.
+    let elapsedMs = 10_000;
+    let wallClockMs = Date.UTC(2026, 0, 1);
+    vi.spyOn(performance, "now").mockImplementation(() => elapsedMs);
+    vi.spyOn(Date, "now").mockImplementation(() => wallClockMs);
+    const advance = (ms: number) => {
+      elapsedMs += ms;
+      wallClockMs += ms;
+    };
+
+    let waitedMs = 0;
+    vi.spyOn(DefaultRateLimiter as any, "setTimeoutFn").mockImplementation((resolve: any, delay: any) => {
+      waitedMs += delay;
+      advance(delay);
+      resolve();
+    });
+
+    const rateLimiter = new DefaultRateLimiter();
+
+    // Enable the rate limiter with a throttle; the fill rate is 0.5 tokens per second.
+    vi.mocked(isThrottlingError).mockReturnValueOnce(true);
+    rateLimiter.updateClientSendingRate({});
+
+    // Two seconds later one token has refilled, so this send does not wait.
+    advance(2000);
+    await rateLimiter.getSendToken();
+    expect(waitedMs).toBe(0);
+
+    // Two more seconds later another token has refilled. The clock change must not matter.
+    advance(2000);
+    wallClockMs -= 30_000;
+    await rateLimiter.getSendToken();
+    expect(waitedMs).toBe(0);
+  });
+
   it("updateClientSendingRate", () => {
-    vi.spyOn(Date, "now").mockImplementation(() => 0);
+    vi.spyOn(performance, "now").mockImplementation(() => 0);
     const rateLimiter = new DefaultRateLimiter();
 
     const testCases: [boolean, number, number, number][] = [
@@ -239,7 +276,7 @@ describe(DefaultRateLimiter.name, () => {
 
     testCases.forEach(([isThrottlingErrorReturn, timestamp, measuredTxRate, fillRate]) => {
       vi.mocked(isThrottlingError).mockReturnValue(isThrottlingErrorReturn);
-      vi.spyOn(Date, "now").mockImplementation(() => timestamp * 1000);
+      vi.spyOn(performance, "now").mockImplementation(() => timestamp * 1000);
 
       rateLimiter.updateClientSendingRate({});
       expect(rateLimiter["measuredTxRate"]).toEqual(measuredTxRate);
