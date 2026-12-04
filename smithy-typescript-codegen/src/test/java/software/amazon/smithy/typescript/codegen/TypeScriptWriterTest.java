@@ -119,6 +119,16 @@ public class TypeScriptWriterTest {
     }
 
     @Test
+    public void wrappedDocLinesStayWithinTheCommentWidth() {
+        TypeScriptWriter writer = new TypeScriptWriter("foo");
+        writer.writeDocs("<p>" + String.join(" ", java.util.Collections.nCopies(80, "word")) + "</p>");
+
+        for (String line : writer.toString().split("\n")) {
+            assertThat(line + " (" + line.length() + ")", line.length() <= 140, org.hamcrest.Matchers.equalTo(true));
+        }
+    }
+
+    @Test
     public void leavesGeneratedExamplesUntouched() {
         // CommandGenerator appends a usage example as a fenced block. Its indentation is
         // significant, so the converter has to leave it alone.
