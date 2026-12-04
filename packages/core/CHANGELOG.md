@@ -1,5 +1,19 @@
 # Change Log
 
+## 3.42.0
+
+### Minor Changes
+
+- 9c7c01b: Retry errors whose signing credentials were invalidated, marked by `$metadata.credentialsInvalidated`.
+
+### Patch Changes
+
+- fdf3ab7: Reject NaN and out-of-range positive values when converting numbers to event-stream Int64 values.
+- f7a00ae: Emit only `Uint8Array` chunks from the browser `getAwsChunkedEncodingStream`, so `fetch` accepts the aws-chunked `ReadableStream` request body (fixes `TypeError: ReadableStream used as a Request or Response body must produce Uint8Array values`). The trailing checksum is now computed from the streamed bytes, and empty source chunks no longer terminate the body early.
+- e51e936: Preserve equals signs inside query parameter values when parsing query strings and URLs.
+- Updated dependencies [9c7c01b]
+  - @smithy/types@4.21.0
+
 ## 3.41.1
 
 ### Patch Changes
