@@ -121,7 +121,12 @@ public class TypeScriptWriterTest {
     @Test
     public void wrappedDocLinesStayWithinTheCommentWidth() {
         TypeScriptWriter writer = new TypeScriptWriter("foo");
-        writer.writeDocs("<p>" + String.join(" ", java.util.Collections.nCopies(80, "word")) + "</p>");
+        String docs = "<p>" + String.join(" ", java.util.Collections.nCopies(80, "word")) + "</p>";
+        writer.writeDocs(docs);
+        // Member comments are indented one level.
+        writer.indent();
+        writer.writeDocs(docs);
+        writer.dedent();
 
         for (String line : writer.toString().split("\n")) {
             assertThat(line + " (" + line.length() + ")", line.length() <= 140, org.hamcrest.Matchers.equalTo(true));

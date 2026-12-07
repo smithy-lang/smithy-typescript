@@ -473,7 +473,7 @@ public class DocumentationConverterTest {
 
     private static void assertWithinWidth(String text) {
         for (String line : text.split("\n")) {
-            assertThat(line + " (" + line.length() + ")", line.length() <= 137, equalTo(true));
+            assertThat(line + " (" + line.length() + ")", line.length() <= 135, equalTo(true));
         }
     }
 
@@ -501,11 +501,10 @@ public class DocumentationConverterTest {
 
     @Test
     public void breaksAtTheLastSpaceThatFits() {
-        // Spaces fall at 4, 9, 14, ... The text width is 137, so the last that fits is 134.
-        String text = "abcd ".repeat(40).strip();
+        // Spaces at 130 and 136. The text width is 135, so only the first fits.
+        String text = "x".repeat(130) + " " + "y".repeat(5) + " " + words(5);
         String wrapped = DocumentationConverter.htmlToMarkdown(text);
-        String first = wrapped.substring(0, wrapped.indexOf('\n'));
-        assertThat(first.length(), equalTo(134));
+        assertThat(wrapped.substring(0, wrapped.indexOf('\n')), equalTo("x".repeat(130)));
     }
 
     @Test

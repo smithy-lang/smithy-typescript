@@ -205,11 +205,11 @@ final class DocumentationConverter {
 
     private static final String FENCE = "```";
 
-    /** Longest emitted comment line, counting the " * " the writer adds. */
+    /** Longest emitted comment line. */
     private static final int WRAP_WIDTH = 140;
 
-    /** Prose lines longer than this are wrapped. */
-    private static final int TEXT_WIDTH = WRAP_WIDTH - " * ".length();
+    /** Prose lines longer than this are wrapped. Leaves room for a member comment's "   * ". */
+    private static final int TEXT_WIDTH = WRAP_WIDTH - "   * ".length();
 
     /** Floor for the text width, so a very deep prefix still makes progress. */
     private static final int MIN_WRAP_WIDTH = 20;
