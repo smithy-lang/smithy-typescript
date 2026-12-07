@@ -1,4 +1,4 @@
-import { deref } from "@smithy/core/schema";
+import { deref, NormalizedSchema } from "@smithy/core/schema";
 import { getSmithyContext } from "@smithy/core/transport";
 import type {
   EndpointBearer,
@@ -10,6 +10,8 @@ import type {
 import type { TypeRegistry } from "@smithy/core/schema";
 
 import { RpcProtocol } from "./RpcProtocol";
+
+const EVENT_STREAM_CONTENT_TYPE = "application/vnd.amazon.eventstream";
 
 /**
  * Shared abstract base for the Smithy RPC v2 client protocols (JSON and CBOR).
@@ -54,6 +56,12 @@ export abstract class AbstractRpcV2Protocol extends RpcProtocol {
       delete request.headers["content-type"];
     } else {
       this.applyEmptyBody(request);
+    }
+    if (NormalizedSchema.of(operationSchema.input).getEventStreamMember()) {
+      request.headers["content-type"] = EVENT_STREAM_CONTENT_TYPE;
+    }
+    if (NormalizedSchema.of(operationSchema.output).getEventStreamMember()) {
+      request.headers["accept"] = EVENT_STREAM_CONTENT_TYPE;
     }
     const { service, operation } = getSmithyContext(context) as {
       service: string;

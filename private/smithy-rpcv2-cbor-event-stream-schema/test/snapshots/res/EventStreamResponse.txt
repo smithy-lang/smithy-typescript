@@ -1,0 +1,429 @@
+======================== minimal response ========================
+[status] 200
+  
+smithy-protocol: rpc-v2-cbor
+content-type: application/cbor
+
+[async_iterable (Readable)]
+
+[chunk (event-stream object view)]
+  [total-size] 99 [header-size] 82 [prelude-crc] 1054204460
+:event-type: scalarsEvent
+:message-type: event
+:content-type: application/cbor
+
+[cbor object view]
+{}
+
+[actual bytes]
+160
+
+[message-crc] 713778029
+============================================================
+
+[chunk (event-stream object view)]
+  [total-size] 96 [header-size] 79 [prelude-crc] 443806757
+:event-type: listEvent
+:message-type: event
+:content-type: application/cbor
+
+[cbor object view]
+{}
+
+[actual bytes]
+160
+
+[message-crc] 664630009
+============================================================
+
+[chunk (event-stream object view)]
+  [total-size] 95 [header-size] 78 [prelude-crc] 1309010916
+:event-type: mapEvent
+:message-type: event
+:content-type: application/cbor
+
+[cbor object view]
+{}
+
+[actual bytes]
+160
+
+[message-crc] 4137741878
+============================================================
+
+[chunk (event-stream object view)]
+  [total-size] 98 [header-size] 81 [prelude-crc] 2596051494
+:event-type: structEvent
+:message-type: event
+:content-type: application/cbor
+
+[cbor object view]
+{}
+
+[actual bytes]
+160
+
+[message-crc] 3735464681
+============================================================
+
+[chunk (event-stream object view)]
+  [total-size] 97 [header-size] 80 [prelude-crc] 2853949536
+:event-type: unionEvent
+:message-type: event
+:content-type: application/cbor
+
+[cbor object view]
+{}
+
+[actual bytes]
+160
+
+[message-crc] 2823980672
+============================================================
+
+[chunk (event-stream object view)]
+  [total-size] 67 [header-size] 51 [prelude-crc] 3315703014
+:event-type: heartbeatEvent
+:message-type: event
+
+[empty]
+
+
+[message-crc] 2474487971
+============================================================
+
+[chunk (b64)]
+Cg==
+
+
+
+--- [output object] ---
+{
+  events: async_it[
+    {
+      scalarsEvent: {}
+    },
+    {
+      listEvent: {}
+    },
+    {
+      mapEvent: {}
+    },
+    {
+      structEvent: {}
+    },
+    {
+      unionEvent: {}
+    },
+    {
+      heartbeatEvent: {}
+    }
+  ],
+  $metadata: {
+    httpStatusCode: (number) 200,
+    requestId: (undefined),
+    extendedRequestId: (undefined),
+    cfId: (undefined),
+    attempts: (number) 1,
+    totalRetryDelay: (number) 0
+  }
+}
+
+======================== w/ optional fields ========================
+[status] 200
+  
+smithy-protocol: rpc-v2-cbor
+content-type: application/cbor
+
+[async_iterable (Readable)]
+
+[chunk (event-stream object view)]
+  [total-size] 353 [header-size] 82 [prelude-crc] 2403951337
+:event-type: scalarsEvent
+:message-type: event
+:content-type: application/cbor
+
+[cbor object view]
+{
+  "booleanMember": false,
+  "byteMember": 0,
+  "shortMember": 0,
+  "integerMember": 0,
+  "longMember": 0,
+  "floatMember": 0,
+  "doubleMember": 0,
+  "bigIntegerMember": 1000001,
+  "bigDecimalMember": {
+    "string": "9876543210.0123456789",
+    "type": "bigDecimal"
+  },
+  "stringMember": "__stringMember__",
+  "blobMember": {
+    "0": 1,
+    "1": 0,
+    "2": 0,
+    "3": 1
+  },
+  "timestampMember": {
+    "tag": 1,
+    "value": 946702799.999
+  },
+  "stringEnum": "__stringEnum__",
+  "intEnum": 0
+}
+
+[actual bytes]
+174, 109, 98, 111, 111, 108, 101, 97, 110, 77, 101, 109, 98, 101, 114, 244, 106, 98, 121, 116, 101, 77, 101, 109,
+98, 101, 114, 0, 107, 115, 104, 111, 114, 116, 77, 101, 109, 98, 101, 114, 0, 109, 105, 110, 116, 101, 103, 101,
+114, 77, 101, 109, 98, 101, 114, 0, 106, 108, 111, 110, 103, 77, 101, 109, 98, 101, 114, 0, 107, 102, 108, 111,
+97, 116, 77, 101, 109, 98, 101, 114, 0, 108, 100, 111, 117, 98, 108, 101, 77, 101, 109, 98, 101, 114, 0, 112,
+98, 105, 103, 73, 110, 116, 101, 103, 101, 114, 77, 101, 109, 98, 101, 114, 26, 0, 15, 66, 65, 112, 98, 105,
+103, 68, 101, 99, 105, 109, 97, 108, 77, 101, 109, 98, 101, 114, 196, 130, 41, 194, 73, 5, 90, 165, 77, 54,
+159, 210, 53, 21, 108, 115, 116, 114, 105, 110, 103, 77, 101, 109, 98, 101, 114, 112, 95, 95, 115, 116, 114, 105,
+110, 103, 77, 101, 109, 98, 101, 114, 95, 95, 106, 98, 108, 111, 98, 77, 101, 109, 98, 101, 114, 68, 1, 0,
+0, 1, 111, 116, 105, 109, 101, 115, 116, 97, 109, 112, 77, 101, 109, 98, 101, 114, 193, 251, 65, 204, 54, 196,
+231, 255, 223, 59, 106, 115, 116, 114, 105, 110, 103, 69, 110, 117, 109, 110, 95, 95, 115, 116, 114, 105, 110, 103,
+69, 110, 117, 109, 95, 95, 103, 105, 110, 116, 69, 110, 117, 109, 0
+
+[message-crc] 4083179180
+============================================================
+
+[chunk (event-stream object view)]
+  [total-size] 193 [header-size] 79 [prelude-crc] 1463042563
+:event-type: listEvent
+:message-type: event
+:content-type: application/cbor
+
+[cbor object view]
+{
+  "strings": [
+    "__member__",
+    "__member__",
+    "__member__"
+  ],
+  "integers": [
+    0,
+    0,
+    0
+  ],
+  "timestamps": [
+    {
+      "tag": 1,
+      "value": 946702799.999
+    },
+    {
+      "tag": 1,
+      "value": 946702799.999
+    },
+    {
+      "tag": 1,
+      "value": 946702799.999
+    }
+  ]
+}
+
+[actual bytes]
+163, 103, 115, 116, 114, 105, 110, 103, 115, 131, 106, 95, 95, 109, 101, 109, 98, 101, 114, 95, 95, 106, 95, 95,
+109, 101, 109, 98, 101, 114, 95, 95, 106, 95, 95, 109, 101, 109, 98, 101, 114, 95, 95, 104, 105, 110, 116, 101,
+103, 101, 114, 115, 131, 0, 0, 0, 106, 116, 105, 109, 101, 115, 116, 97, 109, 112, 115, 131, 193, 251, 65, 204,
+54, 196, 231, 255, 223, 59, 193, 251, 65, 204, 54, 196, 231, 255, 223, 59, 193, 251, 65, 204, 54, 196, 231, 255,
+223, 59
+
+[message-crc] 2739646118
+============================================================
+
+[chunk (event-stream object view)]
+  [total-size] 234 [header-size] 78 [prelude-crc] 2518838400
+:event-type: mapEvent
+:message-type: event
+:content-type: application/cbor
+
+[cbor object view]
+{
+  "strings": {
+    "key1": "__value__",
+    "key2": "__value__",
+    "key3": "__value__"
+  },
+  "integers": {
+    "key1": 0,
+    "key2": 0,
+    "key3": 0
+  },
+  "timestamps": {
+    "key1": {
+      "tag": 1,
+      "value": 946702799.999
+    },
+    "key2": {
+      "tag": 1,
+      "value": 946702799.999
+    },
+    "key3": {
+      "tag": 1,
+      "value": 946702799.999
+    }
+  }
+}
+
+[actual bytes]
+163, 103, 115, 116, 114, 105, 110, 103, 115, 163, 100, 107, 101, 121, 49, 105, 95, 95, 118, 97, 108, 117, 101, 95,
+95, 100, 107, 101, 121, 50, 105, 95, 95, 118, 97, 108, 117, 101, 95, 95, 100, 107, 101, 121, 51, 105, 95, 95,
+118, 97, 108, 117, 101, 95, 95, 104, 105, 110, 116, 101, 103, 101, 114, 115, 163, 100, 107, 101, 121, 49, 0, 100,
+107, 101, 121, 50, 0, 100, 107, 101, 121, 51, 0, 106, 116, 105, 109, 101, 115, 116, 97, 109, 112, 115, 163, 100,
+107, 101, 121, 49, 193, 251, 65, 204, 54, 196, 231, 255, 223, 59, 100, 107, 101, 121, 50, 193, 251, 65, 204, 54,
+196, 231, 255, 223, 59, 100, 107, 101, 121, 51, 193, 251, 65, 204, 54, 196, 231, 255, 223, 59
+
+[message-crc] 167033090
+============================================================
+
+[chunk (event-stream object view)]
+  [total-size] 165 [header-size] 81 [prelude-crc] 3247025901
+:event-type: structEvent
+:message-type: event
+:content-type: application/cbor
+
+[cbor object view]
+{
+  "value": {
+    "stringMember": "__stringMember__",
+    "integerMember": 0,
+    "booleanMember": false
+  }
+}
+
+[actual bytes]
+161, 101, 118, 97, 108, 117, 101, 163, 108, 115, 116, 114, 105, 110, 103, 77, 101, 109, 98, 101, 114, 112, 95, 95,
+115, 116, 114, 105, 110, 103, 77, 101, 109, 98, 101, 114, 95, 95, 109, 105, 110, 116, 101, 103, 101, 114, 77, 101,
+109, 98, 101, 114, 0, 109, 98, 111, 111, 108, 101, 97, 110, 77, 101, 109, 98, 101, 114, 244
+
+[message-crc] 4013880377
+============================================================
+
+[chunk (event-stream object view)]
+  [total-size] 115 [header-size] 80 [prelude-crc] 2956661890
+:event-type: unionEvent
+:message-type: event
+:content-type: application/cbor
+
+[cbor object view]
+{
+  "value": {
+    "longValue": 0
+  }
+}
+
+[actual bytes]
+161, 101, 118, 97, 108, 117, 101, 161, 105, 108, 111, 110, 103, 86, 97, 108, 117, 101, 0
+
+[message-crc] 186583041
+============================================================
+
+[chunk (event-stream object view)]
+  [total-size] 67 [header-size] 51 [prelude-crc] 3315703014
+:event-type: heartbeatEvent
+:message-type: event
+
+[empty]
+
+
+[message-crc] 2474487971
+============================================================
+
+[chunk (b64)]
+Cg==
+
+
+
+--- [output object] ---
+{
+  events: async_it[
+    {
+      scalarsEvent: {
+        booleanMember: (boolean) false,
+        byteMember: (number) 0,
+        shortMember: (number) 0,
+        integerMember: (number) 0,
+        longMember: (number) 0,
+        floatMember: (number) 0,
+        doubleMember: (number) 0,
+        bigIntegerMember: (number) 1000001,
+        bigDecimalMember: {
+          string: "9876543210.0123456789",
+          type: "bigDecimal"
+        },
+        stringMember: "__stringMember__",
+        blobMember: (Uint8Array) bytes[1, 0, 0, 1],
+        timestampMember: (Date) Fri, Dec 31, 1999, 20:59:59 Pacific Standard Time,
+        stringEnum: "__stringEnum__",
+        intEnum: (number) 0
+      }
+    },
+    {
+      listEvent: {
+        strings: [
+          "__member__",
+          "__member__",
+          "__member__"
+        ],
+        integers: [
+          (number) 0,
+          (number) 0,
+          (number) 0
+        ],
+        timestamps: [
+          (Date) Fri, Dec 31, 1999, 20:59:59 Pacific Standard Time,
+          (Date) Fri, Dec 31, 1999, 20:59:59 Pacific Standard Time,
+          (Date) Fri, Dec 31, 1999, 20:59:59 Pacific Standard Time
+        ]
+      }
+    },
+    {
+      mapEvent: {
+        strings: {
+          key1: "__value__",
+          key2: "__value__",
+          key3: "__value__"
+        },
+        integers: {
+          key1: (number) 0,
+          key2: (number) 0,
+          key3: (number) 0
+        },
+        timestamps: {
+          key1: (Date) Fri, Dec 31, 1999, 20:59:59 Pacific Standard Time,
+          key2: (Date) Fri, Dec 31, 1999, 20:59:59 Pacific Standard Time,
+          key3: (Date) Fri, Dec 31, 1999, 20:59:59 Pacific Standard Time
+        }
+      }
+    },
+    {
+      structEvent: {
+        value: {
+          stringMember: "__stringMember__",
+          integerMember: (number) 0,
+          booleanMember: (boolean) false
+        }
+      }
+    },
+    {
+      unionEvent: {
+        value: {
+          longValue: (number) 0
+        }
+      }
+    },
+    {
+      heartbeatEvent: {}
+    }
+  ],
+  $metadata: {
+    httpStatusCode: (number) 200,
+    requestId: (undefined),
+    extendedRequestId: (undefined),
+    cfId: (undefined),
+    attempts: (number) 1,
+    totalRetryDelay: (number) 0
+  }
+}
+

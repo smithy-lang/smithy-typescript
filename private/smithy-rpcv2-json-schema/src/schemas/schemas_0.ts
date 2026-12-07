@@ -6,8 +6,18 @@ const _CE = "ComplexError";
 const _CNED = "ComplexNestedErrorData";
 const _COD = "ClientOptionalDefaults";
 const _D = "Defaults";
+const _DC = "DiscriminatedCircle";
+const _DDS = "DefaultDiscriminatedShape";
+const _DF = "DiscriminatedFrame";
+const _DL = "DiscriminatedLabeled";
+const _DLi = "DiscriminatedLabel";
+const _DR = "DiscriminatedRectangle";
+const _DS = "DiscriminatedShape";
+const _DSL = "DiscriminatedShapeList";
 const _DSM = "DenseSetMap";
 const _DSMe = "DenseStructMap";
+const _DUO = "DiscriminatedUnionOperation";
+const _DUS = "DiscriminatedUnionStructure";
 const _EIO = "EmptyInputOutput";
 const _ES = "EmptyStructure";
 const _F = "Foo";
@@ -63,6 +73,9 @@ const _bVl = "blobValue";
 const _b_ = "b";
 const _c = "client";
 const _cOD = "clientOptionalDefaults";
+const _ci = "circle";
+const _co = "content";
+const _cod = "code";
 const _d = "datetime";
 const _dB = "defaultBoolean";
 const _dBM = "denseBooleanMap";
@@ -82,6 +95,7 @@ const _dSM = "denseStructMap";
 const _dSMe = "denseStringMap";
 const _dSMen = "denseSetMap";
 const _dSe = "defaultShort";
+const _dSef = "defaultShape";
 const _dT = "defaultTimestamp";
 const _dTa = "dateTime";
 const _dV = "doubleValue";
@@ -96,13 +110,17 @@ const _fB = "falseBoolean";
 const _fBV = "falseBooleanValue";
 const _fL = "fieldList";
 const _fV = "floatValue";
+const _fr = "frame";
 const _g = "greeting";
-const _h = "hi";
+const _h = "height";
 const _hD = "httpDate";
+const _hi = "hi";
 const _iEL = "intEnumList";
 const _iL = "integerList";
 const _iV = "integerValue";
+const _l = "label";
 const _lV = "longValue";
+const _la = "labeled";
 const _m = "message";
 const _me = "member";
 const _n = "nested";
@@ -110,8 +128,10 @@ const _nSL = "nestedStringList";
 const _no = "normal";
 const _oTLD = "otherTopLevelDefault";
 const _p = "path";
+const _r = "radius";
 const _rM = "recursiveMember";
-const _s = "sparse";
+const _re = "rectangle";
+const _s = "shape";
 const _sBM = "sparseBooleanMap";
 const _sJ = "smithy.ts.sdk.synthetic.smithy.protocoltests.rpcv2Json";
 const _sL = "stringList";
@@ -124,10 +144,14 @@ const _sSMp = "sparseStringMap";
 const _sSMpa = "sparseSetMap";
 const _sV = "shortValue";
 const _sVt = "stringValue";
+const _sh = "shapes";
+const _sp = "sparse";
+const _t = "text";
 const _tBV = "trueBooleanValue";
 const _tL = "timestampList";
 const _tLD = "topLevelDefault";
 const _v = "value";
+const _w = "width";
 const _zB = "zeroByte";
 const _zD = "zeroDouble";
 const _zF = "zeroFloat";
@@ -146,6 +170,7 @@ import type {
   StaticMapSchema,
   StaticOperationSchema,
   StaticStructureSchema,
+  StaticUnionSchema,
 } from "@smithy/types";
 
 import { ComplexError, InvalidGreeting, ValidationException } from "../models/errors";
@@ -215,6 +240,31 @@ export var Defaults$: StaticStructureSchema = [3, n1, _D,
   0,
   [_dS, _dB, _dL, _dT, _dBe, _dBef, _dSe, _dI, _dLe, _dF, _dD, _dM, _dE, _dIE, _eS, _fB, _eB, _zB, _zS, _zI, _zL, _zF, _zD],
   [0, 2, 64 | 0, 4, 21, 1, 1, 1, 1, 1, 1, 128 | 0, 0, 1, 0, 2, 21, 1, 1, 1, 1, 1, 1]
+];
+export var DiscriminatedCircle$: StaticStructureSchema = [3, n1, _DC,
+  0,
+  [_r],
+  [1]
+];
+export var DiscriminatedFrame$: StaticStructureSchema = [3, n1, _DF,
+  0,
+  [_co],
+  [() => DiscriminatedShape$]
+];
+export var DiscriminatedLabeled$: StaticStructureSchema = [3, n1, _DL,
+  0,
+  [_l],
+  [() => DiscriminatedLabel$]
+];
+export var DiscriminatedRectangle$: StaticStructureSchema = [3, n1, _DR,
+  0,
+  [_w, _h],
+  [1, 1]
+];
+export var DiscriminatedUnionStructure$: StaticStructureSchema = [3, n1, _DUS,
+  0,
+  [_s, _dSef, _sh],
+  [() => DiscriminatedShape$, () => DefaultDiscriminatedShape$, () => DiscriminatedShapeList]
 ];
 export var EmptyStructure$: StaticStructureSchema = [3, n1, _ES,
   0,
@@ -298,11 +348,14 @@ export var TimestampFormatIgnoredIO$: StaticStructureSchema = [3, n1, _TFIIO,
 ];
 export var GreetingStruct$: StaticStructureSchema = [3, n2, _GS,
   0,
-  [_h],
+  [_hi],
   [0]
 ];
 var ValidationExceptionFieldList: StaticListSchema = [1, n0, _VEFL,
   0, () => ValidationExceptionField$
+];
+var DiscriminatedShapeList: StaticListSchema = [1, n1, _DSL,
+  0, () => DiscriminatedShape$
 ];
 var StructureList: StaticListSchema = [1, n1, _SL,
   0, () => StructureListMember$
@@ -317,7 +370,7 @@ var NestedStringList: StaticListSchema = [1, n2, _NSL,
   0, 64 | 0
 ];
 var SparseStringList: StaticListSchema = [1, n2, _SSL,
-  { [_s]: 1 }, 0
+  { [_sp]: 1 }, 0
 ];
 var StringList = 64 | 0;
 var StringSet = 64 | 0;
@@ -332,26 +385,44 @@ var DenseStructMap: StaticMapSchema = [2, n1, _DSMe,
   0, 0, () => GreetingStruct$
 ];
 var SparseBooleanMap: StaticMapSchema = [2, n1, _SBM,
-  { [_s]: 1 }, 0, 2
+  { [_sp]: 1 }, 0, 2
 ];
 var SparseNumberMap: StaticMapSchema = [2, n1, _SNM,
-  { [_s]: 1 }, 0, 1
+  { [_sp]: 1 }, 0, 1
 ];
 var SparseSetMap: StaticMapSchema = [2, n1, _SSM,
-  { [_s]: 1 }, 0, 64 | 0
+  { [_sp]: 1 }, 0, 64 | 0
 ];
 var SparseStructMap: StaticMapSchema = [2, n1, _SSMp,
-  { [_s]: 1 }, 0, () => GreetingStruct$
+  { [_sp]: 1 }, 0, () => GreetingStruct$
 ];
 var TestStringMap = 128 | 0;
 var SparseStringMap: StaticMapSchema = [2, n2, _SSMpa,
-  { [_s]: 1 }, 0, 0
+  { [_sp]: 1 }, 0, 0
+];
+export var DefaultDiscriminatedShape$: StaticUnionSchema = [4, n1, _DDS,
+  0,
+  [_ci],
+  [() => DiscriminatedCircle$]
+];
+export var DiscriminatedLabel$: StaticUnionSchema = [4, n1, _DLi,
+  0,
+  [_t, _cod],
+  [0, 1]
+];
+export var DiscriminatedShape$: StaticUnionSchema = [4, n1, _DS,
+  0,
+  [_ci, _re, _fr, _la],
+  [() => DiscriminatedCircle$, () => DiscriminatedRectangle$, () => DiscriminatedFrame$, () => DiscriminatedLabeled$]
 ];
 export var BigDecimalOperation$: StaticOperationSchema = [9, n1, _BDO,
   0, () => BigDecimalStructure$, () => BigDecimalStructure$
 ];
 export var BigIntegerOperation$: StaticOperationSchema = [9, n1, _BIO,
   0, () => BigIntegerStructure$, () => BigIntegerStructure$
+];
+export var DiscriminatedUnionOperation$: StaticOperationSchema = [9, n1, _DUO,
+  0, () => DiscriminatedUnionStructure$, () => DiscriminatedUnionStructure$
 ];
 export var EmptyInputOutput$: StaticOperationSchema = [9, n1, _EIO,
   0, () => EmptyStructure$, () => EmptyStructure$

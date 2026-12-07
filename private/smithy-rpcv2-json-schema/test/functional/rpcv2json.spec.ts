@@ -4,6 +4,7 @@ import { expect, test as it } from "vitest";
 
 import { BigDecimalOperationCommand } from "../../src/commands/BigDecimalOperationCommand";
 import { BigIntegerOperationCommand } from "../../src/commands/BigIntegerOperationCommand";
+import { DiscriminatedUnionOperationCommand } from "../../src/commands/DiscriminatedUnionOperationCommand";
 import { EmptyInputOutputCommand } from "../../src/commands/EmptyInputOutputCommand";
 import { FractionalSecondsCommand } from "../../src/commands/FractionalSecondsCommand";
 import { GreetingWithErrorsCommand } from "../../src/commands/GreetingWithErrorsCommand";
@@ -864,6 +865,836 @@ it("RpcV2JsonResponseBigIntegerNegativeLargeValue:Response", async () => {
   const paramsToValidate: any = [
     {
       value: BigInt("-9223372036854775809"),
+    },
+  ][0];
+  Object.keys(paramsToValidate).forEach((param) => {
+    expect(
+      r[param],
+      `The output field ${param} should have been defined in ${JSON.stringify(
+        r,
+        (_, v) => (typeof v === "bigint" ? v.toString() : v),
+        2
+      )}`
+    ).toBeDefined();
+    expect(equivalentContents(paramsToValidate[param], r[param])).toBe(true);
+  });
+});
+
+/**
+ * Serializes a discriminated union as a flat object, with the discriminator
+ * field naming the member that is set.
+ */
+it.skip("RpcV2JsonRequestDiscriminatedUnion:Request", async () => {
+  const client = new RpcV2JsonProtocolClient({
+    ...clientParams,
+    requestHandler: new RequestSerializationTestHandler(),
+  });
+
+  const command = new DiscriminatedUnionOperationCommand(
+    {
+      shape: {
+        circle: {
+          radius: 5,
+        } as any,
+      } as any,
+    } as any,
+  );
+  try {
+    await client.send(command);
+    fail("Expected an EXPECTED_REQUEST_SERIALIZATION_ERROR to be thrown");
+    return;
+  } catch (err) {
+    if (!(err instanceof EXPECTED_REQUEST_SERIALIZATION_ERROR)) {
+      fail(err);
+      return;
+    }
+    const r = err.request;
+    expect(r.method).toBe("POST");
+    expect(r.path).toBe("/service/RpcV2JsonProtocol/operation/DiscriminatedUnionOperation");
+    expect(
+      r.headers["content-length"],
+      `Header key "content-length" should have been defined in ${JSON.stringify(r.headers)}`
+    ).toBeDefined();
+
+    expect(r.headers["accept"]).toBe("application/json");
+    expect(r.headers["content-type"]).toBe("application/json");
+    expect(r.headers["smithy-protocol"]).toBe("rpc-v2-json");
+
+    expect(r.body, `Body was undefined.`).toBeDefined();
+    const utf8Encoder = client.config.utf8Encoder;
+    const bodyString = `{
+        \"shape\": {
+            \"type\": \"circle\",
+            \"radius\": 5
+        }
+    }`;
+    const unequalParts: any = compareEquivalentJsonBodies(bodyString, r.body.toString());
+    expect(unequalParts).toBeUndefined();
+  }
+});
+
+/**
+ * Serializes a discriminated union whose set member targets a structure with
+ * several members, all serialized alongside the discriminator field.
+ */
+it.skip("RpcV2JsonRequestDiscriminatedUnionMultipleMembers:Request", async () => {
+  const client = new RpcV2JsonProtocolClient({
+    ...clientParams,
+    requestHandler: new RequestSerializationTestHandler(),
+  });
+
+  const command = new DiscriminatedUnionOperationCommand(
+    {
+      shape: {
+        rectangle: {
+          width: 3,
+          height: 4,
+        } as any,
+      } as any,
+    } as any,
+  );
+  try {
+    await client.send(command);
+    fail("Expected an EXPECTED_REQUEST_SERIALIZATION_ERROR to be thrown");
+    return;
+  } catch (err) {
+    if (!(err instanceof EXPECTED_REQUEST_SERIALIZATION_ERROR)) {
+      fail(err);
+      return;
+    }
+    const r = err.request;
+    expect(r.method).toBe("POST");
+    expect(r.path).toBe("/service/RpcV2JsonProtocol/operation/DiscriminatedUnionOperation");
+    expect(
+      r.headers["content-length"],
+      `Header key "content-length" should have been defined in ${JSON.stringify(r.headers)}`
+    ).toBeDefined();
+
+    expect(r.headers["accept"]).toBe("application/json");
+    expect(r.headers["content-type"]).toBe("application/json");
+    expect(r.headers["smithy-protocol"]).toBe("rpc-v2-json");
+
+    expect(r.body, `Body was undefined.`).toBeDefined();
+    const utf8Encoder = client.config.utf8Encoder;
+    const bodyString = `{
+        \"shape\": {
+            \"type\": \"rectangle\",
+            \"width\": 3,
+            \"height\": 4
+        }
+    }`;
+    const unequalParts: any = compareEquivalentJsonBodies(bodyString, r.body.toString());
+    expect(unequalParts).toBeUndefined();
+  }
+});
+
+/**
+ * Serializes a discriminated union whose trait has no value, which uses the
+ * default discriminator field name, __type.
+ */
+it.skip("RpcV2JsonRequestDiscriminatedUnionDefaultDiscriminator:Request", async () => {
+  const client = new RpcV2JsonProtocolClient({
+    ...clientParams,
+    requestHandler: new RequestSerializationTestHandler(),
+  });
+
+  const command = new DiscriminatedUnionOperationCommand(
+    {
+      defaultShape: {
+        circle: {
+          radius: 5,
+        } as any,
+      } as any,
+    } as any,
+  );
+  try {
+    await client.send(command);
+    fail("Expected an EXPECTED_REQUEST_SERIALIZATION_ERROR to be thrown");
+    return;
+  } catch (err) {
+    if (!(err instanceof EXPECTED_REQUEST_SERIALIZATION_ERROR)) {
+      fail(err);
+      return;
+    }
+    const r = err.request;
+    expect(r.method).toBe("POST");
+    expect(r.path).toBe("/service/RpcV2JsonProtocol/operation/DiscriminatedUnionOperation");
+    expect(
+      r.headers["content-length"],
+      `Header key "content-length" should have been defined in ${JSON.stringify(r.headers)}`
+    ).toBeDefined();
+
+    expect(r.headers["accept"]).toBe("application/json");
+    expect(r.headers["content-type"]).toBe("application/json");
+    expect(r.headers["smithy-protocol"]).toBe("rpc-v2-json");
+
+    expect(r.body, `Body was undefined.`).toBeDefined();
+    const utf8Encoder = client.config.utf8Encoder;
+    const bodyString = `{
+        \"defaultShape\": {
+            \"__type\": \"circle\",
+            \"radius\": 5
+        }
+    }`;
+    const unequalParts: any = compareEquivalentJsonBodies(bodyString, r.body.toString());
+    expect(unequalParts).toBeUndefined();
+  }
+});
+
+/**
+ * Serializes a discriminated union whose set member targets a structure that
+ * contains another discriminated union, which is serialized as a nested
+ * object with its own discriminator field.
+ */
+it.skip("RpcV2JsonRequestNestedDiscriminatedUnion:Request", async () => {
+  const client = new RpcV2JsonProtocolClient({
+    ...clientParams,
+    requestHandler: new RequestSerializationTestHandler(),
+  });
+
+  const command = new DiscriminatedUnionOperationCommand(
+    {
+      shape: {
+        frame: {
+          content: {
+            circle: {
+              radius: 5,
+            } as any,
+          } as any,
+        } as any,
+      } as any,
+    } as any,
+  );
+  try {
+    await client.send(command);
+    fail("Expected an EXPECTED_REQUEST_SERIALIZATION_ERROR to be thrown");
+    return;
+  } catch (err) {
+    if (!(err instanceof EXPECTED_REQUEST_SERIALIZATION_ERROR)) {
+      fail(err);
+      return;
+    }
+    const r = err.request;
+    expect(r.method).toBe("POST");
+    expect(r.path).toBe("/service/RpcV2JsonProtocol/operation/DiscriminatedUnionOperation");
+    expect(
+      r.headers["content-length"],
+      `Header key "content-length" should have been defined in ${JSON.stringify(r.headers)}`
+    ).toBeDefined();
+
+    expect(r.headers["accept"]).toBe("application/json");
+    expect(r.headers["content-type"]).toBe("application/json");
+    expect(r.headers["smithy-protocol"]).toBe("rpc-v2-json");
+
+    expect(r.body, `Body was undefined.`).toBeDefined();
+    const utf8Encoder = client.config.utf8Encoder;
+    const bodyString = `{
+        \"shape\": {
+            \"type\": \"frame\",
+            \"content\": {
+                \"type\": \"circle\",
+                \"radius\": 5
+            }
+        }
+    }`;
+    const unequalParts: any = compareEquivalentJsonBodies(bodyString, r.body.toString());
+    expect(unequalParts).toBeUndefined();
+  }
+});
+
+/**
+ * Serializes a list of discriminated unions, where each element is a flat
+ * object with its own discriminator field.
+ */
+it.skip("RpcV2JsonRequestDiscriminatedUnionList:Request", async () => {
+  const client = new RpcV2JsonProtocolClient({
+    ...clientParams,
+    requestHandler: new RequestSerializationTestHandler(),
+  });
+
+  const command = new DiscriminatedUnionOperationCommand(
+    {
+      shapes: [
+        {
+          circle: {
+            radius: 5,
+          } as any,
+        } as any,
+        {
+          rectangle: {
+            width: 3,
+            height: 4,
+          } as any,
+        } as any,
+      ],
+    } as any,
+  );
+  try {
+    await client.send(command);
+    fail("Expected an EXPECTED_REQUEST_SERIALIZATION_ERROR to be thrown");
+    return;
+  } catch (err) {
+    if (!(err instanceof EXPECTED_REQUEST_SERIALIZATION_ERROR)) {
+      fail(err);
+      return;
+    }
+    const r = err.request;
+    expect(r.method).toBe("POST");
+    expect(r.path).toBe("/service/RpcV2JsonProtocol/operation/DiscriminatedUnionOperation");
+    expect(
+      r.headers["content-length"],
+      `Header key "content-length" should have been defined in ${JSON.stringify(r.headers)}`
+    ).toBeDefined();
+
+    expect(r.headers["accept"]).toBe("application/json");
+    expect(r.headers["content-type"]).toBe("application/json");
+    expect(r.headers["smithy-protocol"]).toBe("rpc-v2-json");
+
+    expect(r.body, `Body was undefined.`).toBeDefined();
+    const utf8Encoder = client.config.utf8Encoder;
+    const bodyString = `{
+        \"shapes\": [
+            {
+                \"type\": \"circle\",
+                \"radius\": 5
+            },
+            {
+                \"type\": \"rectangle\",
+                \"width\": 3,
+                \"height\": 4
+            }
+        ]
+    }`;
+    const unequalParts: any = compareEquivalentJsonBodies(bodyString, r.body.toString());
+    expect(unequalParts).toBeUndefined();
+  }
+});
+
+/**
+ * Serializes a discriminated union whose set member targets a structure that
+ * contains a standard union, which uses the standard union encoding.
+ */
+it.skip("RpcV2JsonRequestStandardUnionInDiscriminatedUnion:Request", async () => {
+  const client = new RpcV2JsonProtocolClient({
+    ...clientParams,
+    requestHandler: new RequestSerializationTestHandler(),
+  });
+
+  const command = new DiscriminatedUnionOperationCommand(
+    {
+      shape: {
+        labeled: {
+          label: {
+            text: "hello",
+          } as any,
+        } as any,
+      } as any,
+    } as any,
+  );
+  try {
+    await client.send(command);
+    fail("Expected an EXPECTED_REQUEST_SERIALIZATION_ERROR to be thrown");
+    return;
+  } catch (err) {
+    if (!(err instanceof EXPECTED_REQUEST_SERIALIZATION_ERROR)) {
+      fail(err);
+      return;
+    }
+    const r = err.request;
+    expect(r.method).toBe("POST");
+    expect(r.path).toBe("/service/RpcV2JsonProtocol/operation/DiscriminatedUnionOperation");
+    expect(
+      r.headers["content-length"],
+      `Header key "content-length" should have been defined in ${JSON.stringify(r.headers)}`
+    ).toBeDefined();
+
+    expect(r.headers["accept"]).toBe("application/json");
+    expect(r.headers["content-type"]).toBe("application/json");
+    expect(r.headers["smithy-protocol"]).toBe("rpc-v2-json");
+
+    expect(r.body, `Body was undefined.`).toBeDefined();
+    const utf8Encoder = client.config.utf8Encoder;
+    const bodyString = `{
+        \"shape\": {
+            \"type\": \"labeled\",
+            \"label\": {
+                \"text\": \"hello\"
+            }
+        }
+    }`;
+    const unequalParts: any = compareEquivalentJsonBodies(bodyString, r.body.toString());
+    expect(unequalParts).toBeUndefined();
+  }
+});
+
+/**
+ * Deserializes a discriminated union from a flat object whose first field is
+ * the discriminator.
+ */
+it.skip("RpcV2JsonResponseDiscriminatedUnion:Response", async () => {
+  const client = new RpcV2JsonProtocolClient({
+    ...clientParams,
+    requestHandler: new ResponseDeserializationTestHandler(
+      true,
+      200,
+      {
+        "smithy-protocol": "rpc-v2-json",
+        "content-type": "application/json",
+      },
+      `{
+          "shape": {
+              "type": "rectangle",
+              "width": 3,
+              "height": 4
+          }
+      }`
+    ),
+  });
+
+  const params: any = {};
+  const command = new DiscriminatedUnionOperationCommand(params);
+
+  let r: any;
+  try {
+    r = await client.send(command);
+  } catch (err) {
+    fail("Expected a valid response to be returned, got " + err);
+    return;
+  }
+  expect(r.$metadata.httpStatusCode).toBe(200);
+  const paramsToValidate: any = [
+    {
+      shape: {
+        rectangle: {
+          width: 3,
+          height: 4,
+        },
+      },
+    },
+  ][0];
+  Object.keys(paramsToValidate).forEach((param) => {
+    expect(
+      r[param],
+      `The output field ${param} should have been defined in ${JSON.stringify(
+        r,
+        (_, v) => (typeof v === "bigint" ? v.toString() : v),
+        2
+      )}`
+    ).toBeDefined();
+    expect(equivalentContents(paramsToValidate[param], r[param])).toBe(true);
+  });
+});
+
+/**
+ * Deserializes a discriminated union whose discriminator field is the last
+ * field of the object.
+ */
+it.skip("RpcV2JsonResponseDiscriminatedUnionDiscriminatorLast:Response", async () => {
+  const client = new RpcV2JsonProtocolClient({
+    ...clientParams,
+    requestHandler: new ResponseDeserializationTestHandler(
+      true,
+      200,
+      {
+        "smithy-protocol": "rpc-v2-json",
+        "content-type": "application/json",
+      },
+      `{
+          "shape": {
+              "width": 3,
+              "height": 4,
+              "type": "rectangle"
+          }
+      }`
+    ),
+  });
+
+  const params: any = {};
+  const command = new DiscriminatedUnionOperationCommand(params);
+
+  let r: any;
+  try {
+    r = await client.send(command);
+  } catch (err) {
+    fail("Expected a valid response to be returned, got " + err);
+    return;
+  }
+  expect(r.$metadata.httpStatusCode).toBe(200);
+  const paramsToValidate: any = [
+    {
+      shape: {
+        rectangle: {
+          width: 3,
+          height: 4,
+        },
+      },
+    },
+  ][0];
+  Object.keys(paramsToValidate).forEach((param) => {
+    expect(
+      r[param],
+      `The output field ${param} should have been defined in ${JSON.stringify(
+        r,
+        (_, v) => (typeof v === "bigint" ? v.toString() : v),
+        2
+      )}`
+    ).toBeDefined();
+    expect(equivalentContents(paramsToValidate[param], r[param])).toBe(true);
+  });
+});
+
+/**
+ * Deserializes a discriminated union whose discriminator field is between
+ * other fields of the object.
+ */
+it.skip("RpcV2JsonResponseDiscriminatedUnionDiscriminatorInMiddle:Response", async () => {
+  const client = new RpcV2JsonProtocolClient({
+    ...clientParams,
+    requestHandler: new ResponseDeserializationTestHandler(
+      true,
+      200,
+      {
+        "smithy-protocol": "rpc-v2-json",
+        "content-type": "application/json",
+      },
+      `{
+          "shape": {
+              "width": 3,
+              "type": "rectangle",
+              "height": 4
+          }
+      }`
+    ),
+  });
+
+  const params: any = {};
+  const command = new DiscriminatedUnionOperationCommand(params);
+
+  let r: any;
+  try {
+    r = await client.send(command);
+  } catch (err) {
+    fail("Expected a valid response to be returned, got " + err);
+    return;
+  }
+  expect(r.$metadata.httpStatusCode).toBe(200);
+  const paramsToValidate: any = [
+    {
+      shape: {
+        rectangle: {
+          width: 3,
+          height: 4,
+        },
+      },
+    },
+  ][0];
+  Object.keys(paramsToValidate).forEach((param) => {
+    expect(
+      r[param],
+      `The output field ${param} should have been defined in ${JSON.stringify(
+        r,
+        (_, v) => (typeof v === "bigint" ? v.toString() : v),
+        2
+      )}`
+    ).toBeDefined();
+    expect(equivalentContents(paramsToValidate[param], r[param])).toBe(true);
+  });
+});
+
+/**
+ * Deserializes a discriminated union whose trait has no value, which uses the
+ * default discriminator field name, __type.
+ */
+it.skip("RpcV2JsonResponseDiscriminatedUnionDefaultDiscriminator:Response", async () => {
+  const client = new RpcV2JsonProtocolClient({
+    ...clientParams,
+    requestHandler: new ResponseDeserializationTestHandler(
+      true,
+      200,
+      {
+        "smithy-protocol": "rpc-v2-json",
+        "content-type": "application/json",
+      },
+      `{
+          "defaultShape": {
+              "__type": "circle",
+              "radius": 5
+          }
+      }`
+    ),
+  });
+
+  const params: any = {};
+  const command = new DiscriminatedUnionOperationCommand(params);
+
+  let r: any;
+  try {
+    r = await client.send(command);
+  } catch (err) {
+    fail("Expected a valid response to be returned, got " + err);
+    return;
+  }
+  expect(r.$metadata.httpStatusCode).toBe(200);
+  const paramsToValidate: any = [
+    {
+      defaultShape: {
+        circle: {
+          radius: 5,
+        },
+      },
+    },
+  ][0];
+  Object.keys(paramsToValidate).forEach((param) => {
+    expect(
+      r[param],
+      `The output field ${param} should have been defined in ${JSON.stringify(
+        r,
+        (_, v) => (typeof v === "bigint" ? v.toString() : v),
+        2
+      )}`
+    ).toBeDefined();
+    expect(equivalentContents(paramsToValidate[param], r[param])).toBe(true);
+  });
+});
+
+/**
+ * Deserializes a discriminated union that contains another discriminated
+ * union, where the discriminator field of each object is its last field.
+ */
+it.skip("RpcV2JsonResponseNestedDiscriminatedUnionDiscriminatorsLast:Response", async () => {
+  const client = new RpcV2JsonProtocolClient({
+    ...clientParams,
+    requestHandler: new ResponseDeserializationTestHandler(
+      true,
+      200,
+      {
+        "smithy-protocol": "rpc-v2-json",
+        "content-type": "application/json",
+      },
+      `{
+          "shape": {
+              "content": {
+                  "radius": 5,
+                  "type": "circle"
+              },
+              "type": "frame"
+          }
+      }`
+    ),
+  });
+
+  const params: any = {};
+  const command = new DiscriminatedUnionOperationCommand(params);
+
+  let r: any;
+  try {
+    r = await client.send(command);
+  } catch (err) {
+    fail("Expected a valid response to be returned, got " + err);
+    return;
+  }
+  expect(r.$metadata.httpStatusCode).toBe(200);
+  const paramsToValidate: any = [
+    {
+      shape: {
+        frame: {
+          content: {
+            circle: {
+              radius: 5,
+            },
+          },
+        },
+      },
+    },
+  ][0];
+  Object.keys(paramsToValidate).forEach((param) => {
+    expect(
+      r[param],
+      `The output field ${param} should have been defined in ${JSON.stringify(
+        r,
+        (_, v) => (typeof v === "bigint" ? v.toString() : v),
+        2
+      )}`
+    ).toBeDefined();
+    expect(equivalentContents(paramsToValidate[param], r[param])).toBe(true);
+  });
+});
+
+/**
+ * Deserializes a discriminated union while ignoring fields that are not
+ * members of the set member's target structure, including a __type field
+ * when the discriminator field has a different name.
+ */
+it.skip("RpcV2JsonResponseDiscriminatedUnionIgnoresUnknownFields:Response", async () => {
+  const client = new RpcV2JsonProtocolClient({
+    ...clientParams,
+    requestHandler: new ResponseDeserializationTestHandler(
+      true,
+      200,
+      {
+        "smithy-protocol": "rpc-v2-json",
+        "content-type": "application/json",
+      },
+      `{
+          "shape": {
+              "type": "circle",
+              "__type": "rectangle",
+              "radius": 5,
+              "unknown": "ignored"
+          }
+      }`
+    ),
+  });
+
+  const params: any = {};
+  const command = new DiscriminatedUnionOperationCommand(params);
+
+  let r: any;
+  try {
+    r = await client.send(command);
+  } catch (err) {
+    fail("Expected a valid response to be returned, got " + err);
+    return;
+  }
+  expect(r.$metadata.httpStatusCode).toBe(200);
+  const paramsToValidate: any = [
+    {
+      shape: {
+        circle: {
+          radius: 5,
+        },
+      },
+    },
+  ][0];
+  Object.keys(paramsToValidate).forEach((param) => {
+    expect(
+      r[param],
+      `The output field ${param} should have been defined in ${JSON.stringify(
+        r,
+        (_, v) => (typeof v === "bigint" ? v.toString() : v),
+        2
+      )}`
+    ).toBeDefined();
+    expect(equivalentContents(paramsToValidate[param], r[param])).toBe(true);
+  });
+});
+
+/**
+ * Deserializes a list of discriminated unions, including elements whose
+ * discriminator field is not the first field.
+ */
+it.skip("RpcV2JsonResponseDiscriminatedUnionList:Response", async () => {
+  const client = new RpcV2JsonProtocolClient({
+    ...clientParams,
+    requestHandler: new ResponseDeserializationTestHandler(
+      true,
+      200,
+      {
+        "smithy-protocol": "rpc-v2-json",
+        "content-type": "application/json",
+      },
+      `{
+          "shapes": [
+              {
+                  "type": "circle",
+                  "radius": 5
+              },
+              {
+                  "width": 3,
+                  "height": 4,
+                  "type": "rectangle"
+              }
+          ]
+      }`
+    ),
+  });
+
+  const params: any = {};
+  const command = new DiscriminatedUnionOperationCommand(params);
+
+  let r: any;
+  try {
+    r = await client.send(command);
+  } catch (err) {
+    fail("Expected a valid response to be returned, got " + err);
+    return;
+  }
+  expect(r.$metadata.httpStatusCode).toBe(200);
+  const paramsToValidate: any = [
+    {
+      shapes: [
+        {
+          circle: {
+            radius: 5,
+          },
+        },
+        {
+          rectangle: {
+            width: 3,
+            height: 4,
+          },
+        },
+      ],
+    },
+  ][0];
+  Object.keys(paramsToValidate).forEach((param) => {
+    expect(
+      r[param],
+      `The output field ${param} should have been defined in ${JSON.stringify(
+        r,
+        (_, v) => (typeof v === "bigint" ? v.toString() : v),
+        2
+      )}`
+    ).toBeDefined();
+    expect(equivalentContents(paramsToValidate[param], r[param])).toBe(true);
+  });
+});
+
+/**
+ * Deserializes a discriminated union whose set member targets a structure that
+ * contains a standard union, which uses the standard union encoding.
+ */
+it.skip("RpcV2JsonResponseStandardUnionInDiscriminatedUnion:Response", async () => {
+  const client = new RpcV2JsonProtocolClient({
+    ...clientParams,
+    requestHandler: new ResponseDeserializationTestHandler(
+      true,
+      200,
+      {
+        "smithy-protocol": "rpc-v2-json",
+        "content-type": "application/json",
+      },
+      `{
+          "shape": {
+              "type": "labeled",
+              "label": {
+                  "text": "hello"
+              }
+          }
+      }`
+    ),
+  });
+
+  const params: any = {};
+  const command = new DiscriminatedUnionOperationCommand(params);
+
+  let r: any;
+  try {
+    r = await client.send(command);
+  } catch (err) {
+    fail("Expected a valid response to be returned, got " + err);
+    return;
+  }
+  expect(r.$metadata.httpStatusCode).toBe(200);
+  const paramsToValidate: any = [
+    {
+      shape: {
+        labeled: {
+          label: {
+            text: "hello",
+          },
+        },
+      },
     },
   ][0];
   Object.keys(paramsToValidate).forEach((param) => {

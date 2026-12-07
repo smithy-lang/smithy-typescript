@@ -19,7 +19,7 @@ import type {
   StaticOperationSchema,
 } from "@smithy/types";
 
-import { ServiceException, UnsupportedMediaTypeException } from "../../validation/errors";
+import { ServiceException } from "../../validation/errors";
 import { SerializationException } from "../../validation/errors";
 import { resolveErrorStatusCode } from "../error-status";
 import { RpcServerProtocol } from "../layer-1-abstracts/RpcServerProtocol";
@@ -200,11 +200,8 @@ export class SmithyRpcV2JsonServerProtocol extends RpcServerProtocol {
    * - Smithy-Protocol header MUST be present with value "rpc-v2-json".
    * - X-Amz-Target and X-Amzn-Target headers MUST NOT be present.
    */
-  protected override validateContentType(request: IHttpRequest): void {
-    const contentType = this.getHeaderValue(request, "content-type");
-    if (contentType !== undefined && contentType !== this.getDefaultContentType()) {
-      throw new UnsupportedMediaTypeException();
-    }
+  protected override validateContentType(request: IHttpRequest, allowEventStream = false): void {
+    super.validateContentType(request, allowEventStream);
     this.validateProtocolHeaders(request);
   }
 
