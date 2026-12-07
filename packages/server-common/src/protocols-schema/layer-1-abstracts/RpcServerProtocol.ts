@@ -25,13 +25,11 @@ export abstract class RpcServerProtocol extends HttpServerProtocol {
   ): Promise<Input> {
     const ns = NormalizedSchema.of(operationSchema[4]);
     const eventStreamMember = ns.getEventStreamMember();
+    const hasOutputEventStream = Boolean(NormalizedSchema.of(operationSchema[5]).getEventStreamMember());
 
-    // For event stream operations, the Content-Type is
-    // application/vnd.amazon.eventstream, not the protocol's default.
-    if (!eventStreamMember) {
-      this.validateContentType(request);
-      this.validateAccept(request);
-    }
+    // The document media type stays accepted for event streams because earlier clients sent it.
+    this.validateContentType(request, Boolean(eventStreamMember));
+    this.validateAccept(request, hasOutputEventStream);
 
     if (ns.getSchema() === "unit") {
       // discard body stream.

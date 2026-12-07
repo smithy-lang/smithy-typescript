@@ -10,6 +10,7 @@ import java.io.UnsupportedEncodingException;
 import java.net.URLDecoder;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Paths;
+import java.util.Base64;
 import java.util.Collection;
 import java.util.List;
 import java.util.Locale;
@@ -23,6 +24,8 @@ import software.amazon.smithy.codegen.core.CodegenException;
 import software.amazon.smithy.codegen.core.Symbol;
 import software.amazon.smithy.codegen.core.SymbolProvider;
 import software.amazon.smithy.model.Model;
+import software.amazon.smithy.model.knowledge.EventStreamIndex;
+import software.amazon.smithy.model.knowledge.EventStreamInfo;
 import software.amazon.smithy.model.knowledge.HttpBinding;
 import software.amazon.smithy.model.knowledge.HttpBinding.Location;
 import software.amazon.smithy.model.knowledge.HttpBindingIndex;
@@ -44,6 +47,7 @@ import software.amazon.smithy.model.shapes.Shape;
 import software.amazon.smithy.model.shapes.ShapeId;
 import software.amazon.smithy.model.shapes.StructureShape;
 import software.amazon.smithy.model.traits.ErrorTrait;
+import software.amazon.smithy.model.traits.EventHeaderTrait;
 import software.amazon.smithy.model.traits.HttpLabelTrait;
 import software.amazon.smithy.model.traits.HttpPrefixHeadersTrait;
 import software.amazon.smithy.model.traits.IdempotencyTokenTrait;
@@ -57,6 +61,11 @@ import software.amazon.smithy.protocoltests.traits.HttpRequestTestCase;
 import software.amazon.smithy.protocoltests.traits.HttpRequestTestsTrait;
 import software.amazon.smithy.protocoltests.traits.HttpResponseTestCase;
 import software.amazon.smithy.protocoltests.traits.HttpResponseTestsTrait;
+import software.amazon.smithy.protocoltests.traits.eventstream.Event;
+import software.amazon.smithy.protocoltests.traits.eventstream.EventHeaderValue;
+import software.amazon.smithy.protocoltests.traits.eventstream.EventStreamTestCase;
+import software.amazon.smithy.protocoltests.traits.eventstream.EventStreamTestsTrait;
+import software.amazon.smithy.protocoltests.traits.eventstream.EventType;
 import software.amazon.smithy.typescript.codegen.integration.ProtocolGenerator;
 import software.amazon.smithy.typescript.codegen.integration.ProtocolGenerator.GenerationContext;
 import software.amazon.smithy.typescript.codegen.knowledge.ServiceClosure;
@@ -99,10 +108,12 @@ public final class HttpProtocolTestGenerator implements Runnable {
     private final ProtocolGenerator protocolGenerator;
     private final TestFilter testFilter;
     private final MalformedRequestTestFilter malformedRequestTestFilter;
+    private final EventStreamTestFilter eventStreamTestFilter;
     private final GenerationContext context;
     private final ServiceClosure closure;
 
     private TypeScriptWriter writer;
+    private boolean eventStreamStubWritten = false;
 
     public HttpProtocolTestGenerator(
         GenerationContext context,
@@ -110,6 +121,17 @@ public final class HttpProtocolTestGenerator implements Runnable {
         TestFilter testFilter,
         MalformedRequestTestFilter malformedRequestTestFilter
     ) {
+        this(context, protocolGenerator, testFilter, malformedRequestTestFilter, (s, o, t, settings) -> false);
+    }
+
+    public HttpProtocolTestGenerator(
+        GenerationContext context,
+        ProtocolGenerator protocolGenerator,
+        TestFilter testFilter,
+        MalformedRequestTestFilter malformedRequestTestFilter,
+        EventStreamTestFilter eventStreamTestFilter
+    ) {
+        this.eventStreamTestFilter = eventStreamTestFilter;
         this.settings = context.getSettings();
         this.model = context.getModel();
         this.protocol = protocolGenerator.getProtocol();
@@ -230,6 +252,7 @@ public final class HttpProtocolTestGenerator implements Runnable {
         for (OperationShape operation : new TreeSet<>(topDownIndex.getContainedOperations(service))) {
             if (settings.generateClient()) {
                 generateClientOperationTests(operation, operationIndex);
+                generateClientEventStreamTests(operation);
             }
             if (settings.generateServerSdk()) {
                 generateServerOperationTests(operation, operationIndex);
@@ -382,6 +405,277 @@ public final class HttpProtocolTestGenerator implements Runnable {
     private String createTestCaseFilename() {
         String baseName = protocol.getName().toLowerCase(Locale.US).replace("-", "_").replace(".", "_");
         return TEST_CASE_FILE_TEMPLATE.replace("%s", baseName);
+    }
+
+    private void generateClientEventStreamTests(OperationShape operation) {
+        if (operation.hasTag("server-only")) {
+            return;
+        }
+        operation
+            .getTrait(EventStreamTestsTrait.class)
+            .ifPresent(trait -> {
+                for (EventStreamTestCase testCase : trait.getTestCasesFor(AppliesTo.CLIENT)) {
+                    if (testCase.getProtocol().equals(protocol)) {
+                        LOGGER.fine(
+                            () -> format(
+                                "Generating event stream test case for %s.%s",
+                                service.getId(),
+                                testCase.getId()
+                            )
+                        );
+                        initializeWriterIfNeeded();
+                        writeEventStreamStubIfNeeded();
+                        generateClientEventStreamTest(operation, testCase);
+                    }
+                }
+            });
+    }
+
+    private void writeEventStreamStubIfNeeded() {
+        if (!eventStreamStubWritten) {
+            eventStreamStubWritten = true;
+            writer.writeWithNoFormatting(IoUtils.readUtf8Resource(getClass(), "event-stream-protocol-test-stub.ts"));
+        }
+    }
+
+    private void generateClientEventStreamTest(OperationShape operation, EventStreamTestCase testCase) {
+        Symbol operationSymbol = symbolProvider.toSymbol(operation);
+        EventStreamIndex eventStreamIndex = EventStreamIndex.of(model);
+        Optional<EventStreamInfo> inputInfo = eventStreamIndex.getInputInfo(operation);
+        Optional<EventStreamInfo> outputInfo = eventStreamIndex.getOutputInfo(operation);
+
+        List<Event> requestEvents = testCase
+            .getEvents()
+            .stream()
+            .filter(event -> event.getType() == EventType.REQUEST)
+            .collect(Collectors.toList());
+        List<Event> responseEvents = testCase
+            .getEvents()
+            .stream()
+            .filter(event -> event.getType() == EventType.RESPONSE)
+            .collect(Collectors.toList());
+        List<Event> sentEvents = requestEvents
+            .stream()
+            .filter(event -> event.getParams().isPresent())
+            .collect(Collectors.toList());
+        List<Event> receivedEvents = responseEvents
+            .stream()
+            .filter(event -> event.getParams().isPresent() && "event".equals(messageType(event)))
+            .collect(Collectors.toList());
+        Optional<Event> exceptionEvent = responseEvents
+            .stream()
+            .filter(event -> event.getParams().isPresent() && "exception".equals(messageType(event)))
+            .findFirst();
+
+        ObjectNode initialResponse = testCase.getInitialResponse().orElse(Node.objectNode());
+        int statusCode = initialResponse
+            .getNumberMember("code")
+            .map(n -> n.getValue().intValue())
+            .orElse(200);
+        Map<String, String> responseHeaders = new java.util.TreeMap<>();
+        initialResponse
+            .getObjectMember("headers")
+            .ifPresent(
+                headers -> headers
+                    .getMembers()
+                    .forEach(
+                        (key, value) -> responseHeaders.put(
+                            key.getValue().toLowerCase(Locale.US),
+                            value.expectStringNode().getValue()
+                        )
+                    )
+            );
+
+        testCase.getDocumentation().ifPresent(writer::writeDocs);
+        String itFunction = eventStreamTestFilter.skip(service, operation, testCase, settings) ? "it.skip" : "it";
+        writer.openBlock("$L($S, async () => {", "});\n", itFunction, testCase.getId() + ":EventStream", () -> {
+            writer.openBlock("const handler = new EventStreamTestHandler({", "});", () -> {
+                writer.write("statusCode: $L,", statusCode);
+                writer.write("headers: $L,", Node.printJson(ObjectNode.fromStringMap(responseHeaders)));
+                if (!responseEvents.isEmpty()) {
+                    writer.openBlock("messages: [", "],", () -> {
+                        for (Event event : responseEvents) {
+                            writeEventMessageSpec(event);
+                        }
+                    });
+                }
+                writer.write("decodeRequestEvents: $L,", !requestEvents.isEmpty());
+            });
+            writer.write("const client = new $T({ ...clientParams, requestHandler: handler });", serviceSymbol);
+
+            // Request input.
+            Shape inputShape = operation
+                .getInput()
+                .map(model::expectShape)
+                .orElse(null);
+            if (inputShape != null && !testCase.getInitialRequestParams().orElse(Node.objectNode()).isEmpty()) {
+                writer
+                    .write("const initialRequestParams: any = [")
+                    .indent()
+                    .call(
+                        () -> testCase.getInitialRequestParams().get().accept(new CommandInputNodeVisitor(inputShape))
+                    )
+                    .dedent()
+                    .write("][0];");
+            } else {
+                writer.write("const initialRequestParams: any = {};");
+            }
+            if (inputInfo.isPresent()) {
+                Shape inputEventUnion = inputInfo.get().getEventStreamTarget();
+                writer.openBlock("const requestEvents: any[] = [", "];", () -> {
+                    for (Event event : sentEvents) {
+                        writer.call(() -> event.getParams().get().accept(new CommandInputNodeVisitor(inputEventUnion)));
+                    }
+                });
+                writer.write(
+                    "const command = new $T({ ...initialRequestParams, "
+                        + "$L: (async function* () { yield* requestEvents; })() });",
+                    operationSymbol,
+                    inputInfo.get().getEventStreamMember().getMemberName()
+                );
+            } else {
+                writer.write("const command = new $T(initialRequestParams);", operationSymbol);
+            }
+
+            // Send and consume.
+            writer.write("let output: any;");
+            writer.write("let thrown: any;");
+            writer.write("const received: any[] = [];");
+            writer.openBlock("try {", "}", () -> {
+                writer.write("output = await client.send(command);");
+                outputInfo.ifPresent(
+                    info -> writer.write(
+                        "for await (const event of output.$L) { received.push(event); }",
+                        info.getEventStreamMember().getMemberName()
+                    )
+                );
+            });
+            writer.openBlock(" catch (err) {", "}", () -> writer.write("thrown = err;"));
+
+            // Assertions.
+            if (testCase.getExpectation().isFailure()) {
+                writer.write("expect(thrown, \"the operation should have failed\").toBeDefined();");
+                testCase
+                    .getExpectation()
+                    .getFailure()
+                    .flatMap(failure -> failure.getErrorId())
+                    .ifPresent(errorId -> {
+                        writer.write("expect(thrown.name).toBe($S);", errorId.getName());
+                        exceptionEvent.ifPresent(event -> {
+                            ObjectNode errorParams = event.getParams()
+                                .get()
+                                .getMembers()
+                                .values()
+                                .iterator()
+                                .next()
+                                .expectObjectNode();
+                            Shape errorShape = model.expectShape(errorId);
+                            writer
+                                .write("const expectedError: any = [")
+                                .indent()
+                                .call(() -> errorParams.accept(new CommandOutputNodeVisitor(errorShape)))
+                                .dedent()
+                                .write("][0];");
+                            writer.write(
+                                "Object.keys(expectedError).forEach((key) => "
+                                    + "expect(thrown[key]).toEqual(expectedError[key]));"
+                            );
+                        });
+                    });
+            } else {
+                writer.write("if (thrown) { throw thrown; }");
+            }
+
+            if (outputInfo.isPresent()) {
+                Shape outputEventUnion = outputInfo.get().getEventStreamTarget();
+                writer.openBlock("const expectedEvents: any[] = [", "];", () -> {
+                    for (Event event : receivedEvents) {
+                        writer.call(
+                            () -> event.getParams().get().accept(new CommandOutputNodeVisitor(outputEventUnion))
+                        );
+                    }
+                });
+                writer.write("expect(received).toEqual(expectedEvents);");
+            }
+
+            testCase
+                .getInitialResponseParams()
+                .filter(params -> !params.isEmpty())
+                .ifPresent(params -> {
+                    Shape outputShape = model.expectShape(operation.getOutputShape());
+                    writer.write("expect(output).toBeDefined();");
+                    writer
+                        .write("const expectedInitialResponse: any = [")
+                        .indent()
+                        .call(() -> params.accept(new CommandOutputNodeVisitor(outputShape)))
+                        .dedent()
+                        .write("][0];");
+                    writer.write(
+                        "Object.keys(expectedInitialResponse).forEach((key) => "
+                            + "expect(output[key]).toEqual(expectedInitialResponse[key]));"
+                    );
+                });
+
+            if (!requestEvents.isEmpty() || testCase.getInitialRequest().isPresent()) {
+                ObjectNode initialRequest = testCase.getInitialRequest().orElse(Node.objectNode());
+                ObjectNode.Builder expectedRequest = Node.objectNodeBuilder();
+                for (String key : List.of("method", "uri", "headers", "forbidHeaders", "requireHeaders")) {
+                    initialRequest.getMember(key).ifPresent(value -> expectedRequest.withMember(key, value));
+                }
+                writer.write("assertInitialHttpRequest(handler.request, $L);", Node.printJson(expectedRequest.build()));
+            }
+            if (!requestEvents.isEmpty()) {
+                writer.openBlock("assertEventStreamMessages(handler.requestMessages, [", "]);", () -> {
+                    for (Event event : requestEvents) {
+                        writeEventMessageSpec(event);
+                    }
+                });
+            }
+        });
+    }
+
+    private static String messageType(Event event) {
+        EventHeaderValue<?> value = event.getHeaders().get(":message-type");
+        return value == null ? "event" : value.asString();
+    }
+
+    private void writeEventMessageSpec(Event event) {
+        writer.openBlock("{", "},", () -> {
+            writer.openBlock("headers: {", "},", () -> {
+                event.getHeaders().forEach((name, header) -> writer.write("$S: $L,", name, headerSpec(header)));
+            });
+            event.getBody().ifPresent(body -> {
+                String mediaType = event.getBodyMediaType().orElse("");
+                byte[] bytes = "application/cbor".equals(mediaType)
+                    ? Base64.getDecoder().decode(body)
+                    : body.getBytes(StandardCharsets.UTF_8);
+                writer.write("body: $S,", Base64.getEncoder().encodeToString(bytes));
+            });
+            event.getBodyMediaType().ifPresent(mediaType -> writer.write("bodyMediaType: $S,", mediaType));
+            event.getBytes().ifPresent(bytes -> writer.write("bytes: $S,", Base64.getEncoder().encodeToString(bytes)));
+            if (!event.getForbidHeaders().isEmpty()) {
+                writer.write("forbidHeaders: $L,", Node.printJson(Node.fromStrings(event.getForbidHeaders())));
+            }
+            if (!event.getRequireHeaders().isEmpty()) {
+                writer.write("requireHeaders: $L,", Node.printJson(Node.fromStrings(event.getRequireHeaders())));
+            }
+        });
+    }
+
+    private static String headerSpec(EventHeaderValue<?> header) {
+        return switch (header.getType()) {
+            case BOOLEAN -> format("{ type: \"boolean\", value: %s }", header.asBoolean());
+            case BYTE -> format("{ type: \"byte\", value: %d }", header.asByte());
+            case SHORT -> format("{ type: \"short\", value: %d }", header.asShort());
+            case INTEGER -> format("{ type: \"integer\", value: %d }", header.asInteger());
+            case LONG -> format("{ type: \"long\", value: %d }", header.asLong());
+            case BLOB -> format(
+                "{ type: \"binary\", value: \"%s\" }",
+                Base64.getEncoder().encodeToString(header.asBlob())
+            );
+            case STRING -> format("{ type: \"string\", value: %s }", Node.printJson(Node.from(header.asString())));
+            case TIMESTAMP -> format("{ type: \"timestamp\", value: %d }", header.asTimestamp().toEpochMilli());
+        };
     }
 
     private void generateClientRequestTest(OperationShape operation, HttpRequestTestCase testCase) {
@@ -1503,15 +1797,15 @@ public final class HttpProtocolTestGenerator implements Runnable {
      */
     private final class CommandInputNodeVisitor implements NodeVisitor<Void> {
 
-        private final StructureShape inputShape;
+        private final Shape inputShape;
         private Shape workingShape;
         private boolean appendSemicolon;
 
-        private CommandInputNodeVisitor(StructureShape inputShape) {
+        private CommandInputNodeVisitor(Shape inputShape) {
             this(inputShape, false);
         }
 
-        private CommandInputNodeVisitor(StructureShape inputShape, boolean appendSemicolon) {
+        private CommandInputNodeVisitor(Shape inputShape, boolean appendSemicolon) {
             this.inputShape = inputShape;
             this.workingShape = inputShape;
             this.appendSemicolon = appendSemicolon;
@@ -1712,6 +2006,28 @@ public final class HttpProtocolTestGenerator implements Runnable {
     }
 
     /**
+     * Functional interface for skipping event stream tests.
+     */
+    @FunctionalInterface
+    public interface EventStreamTestFilter {
+        /**
+         * A function that determines whether or not to skip an event stream test.
+         *
+         * @param service The service for which tests are being generated.
+         * @param operation The operation for which tests are being generated.
+         * @param testCase The event stream test case in question.
+         * @param settings The settings being used to generate the test service.
+         * @return True if the test should be skipped, false otherwise.
+         */
+        boolean skip(
+            ServiceShape service,
+            OperationShape operation,
+            EventStreamTestCase testCase,
+            TypeScriptSettings settings
+        );
+    }
+
+    /**
      * Functional interface for skipping malformed request tests.
      */
     @FunctionalInterface
@@ -1749,10 +2065,11 @@ public final class HttpProtocolTestGenerator implements Runnable {
      */
     private final class CommandOutputNodeVisitor implements NodeVisitor<Void> {
 
-        private final StructureShape outputShape;
+        private final Shape outputShape;
         private Shape workingShape;
+        private boolean workingMemberIsEventHeader;
 
-        private CommandOutputNodeVisitor(StructureShape outputShape) {
+        private CommandOutputNodeVisitor(Shape outputShape) {
             this.outputShape = outputShape;
             this.workingShape = outputShape;
         }
@@ -1802,6 +2119,9 @@ public final class HttpProtocolTestGenerator implements Runnable {
             // Also handle that a Date in TS takes milliseconds, so add * 1000 to the end.
             if (workingShape.isTimestampShape()) {
                 writer.write("new Date($L * 1000),", node.getValue());
+            } else if (workingShape.isLongShape() && workingMemberIsEventHeader) {
+                // Event header longs are deserialized as bigint.
+                writer.write("BigInt($S),", node.getValue().toString());
             } else if (workingShape.isBigIntegerShape()) {
                 // Preserve arbitrary precision: emit a BigInt from the exact digit
                 // string rather than a bare JS number literal, which would round.
@@ -1856,6 +2176,7 @@ public final class HttpProtocolTestGenerator implements Runnable {
                         writer.writeInline("$L: ", PropertyAccessor.inlineKey(validationName));
 
                         this.workingShape = model.expectShape(memberShape.getTarget());
+                        this.workingMemberIsEventHeader = memberShape.hasTrait(EventHeaderTrait.ID);
                         // Alter valueNode to downcase keys if it's a map for prefixHeaders.
                         // This is an enforced behavior of the fetch handler.
                         Node renderNode = memberShape.hasTrait(HttpPrefixHeadersTrait.class)

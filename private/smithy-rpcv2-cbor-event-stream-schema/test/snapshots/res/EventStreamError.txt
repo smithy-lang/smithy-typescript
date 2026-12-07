@@ -1,0 +1,153 @@
+======================== minimal response ========================
+[status] 200
+  
+smithy-protocol: rpc-v2-cbor
+content-type: application/cbor
+
+[async_iterable (Readable)]
+
+[chunk (event-stream object view)]
+  [total-size] 99 [header-size] 82 [prelude-crc] 1054204460
+:event-type: messageEvent
+:message-type: event
+:content-type: application/cbor
+
+[cbor object view]
+{}
+
+[actual bytes]
+160
+
+[message-crc] 1798343969
+============================================================
+
+[chunk (event-stream object view)]
+  [total-size] 98 [header-size] 81 [prelude-crc] 2596051494
+:event-type: streamError
+:message-type: event
+:content-type: application/cbor
+
+[cbor object view]
+{}
+
+[actual bytes]
+160
+
+[message-crc] 1042863618
+============================================================
+
+[chunk (b64)]
+Cg==
+
+
+
+--- [output object] ---
+{
+  events: async_it[
+    {
+      messageEvent: {}
+    },
+    {
+      streamError: {
+        $fault: "server",
+        $response: (undefined),
+        $retryable: (undefined),
+        $metadata: (undefined),
+        name: "StreamError",
+        code: (undefined),
+        message: "Unknown"
+      }
+    }
+  ],
+  $metadata: {
+    httpStatusCode: (number) 200,
+    requestId: (undefined),
+    extendedRequestId: (undefined),
+    cfId: (undefined),
+    attempts: (number) 1,
+    totalRetryDelay: (number) 0
+  }
+}
+
+======================== w/ optional fields ========================
+[status] 200
+  
+smithy-protocol: rpc-v2-cbor
+content-type: application/cbor
+
+[async_iterable (Readable)]
+
+[chunk (event-stream object view)]
+  [total-size] 129 [header-size] 82 [prelude-crc] 1824618131
+:event-type: messageEvent
+:message-type: event
+:content-type: application/cbor
+
+[cbor object view]
+{
+  "content": "__content__",
+  "sequence": 0
+}
+
+[actual bytes]
+162, 103, 99, 111, 110, 116, 101, 110, 116, 107, 95, 95, 99, 111, 110, 116, 101, 110, 116, 95, 95, 104, 115, 101,
+113, 117, 101, 110, 99, 101, 0
+
+[message-crc] 2888377696
+============================================================
+
+[chunk (event-stream object view)]
+  [total-size] 124 [header-size] 81 [prelude-crc] 1164751813
+:event-type: streamError
+:message-type: event
+:content-type: application/cbor
+
+[cbor object view]
+{
+  "message": "__message__",
+  "code": 0
+}
+
+[actual bytes]
+162, 103, 109, 101, 115, 115, 97, 103, 101, 107, 95, 95, 109, 101, 115, 115, 97, 103, 101, 95, 95, 100, 99, 111,
+100, 101, 0
+
+[message-crc] 241240013
+============================================================
+
+[chunk (b64)]
+Cg==
+
+
+
+--- [output object] ---
+{
+  events: async_it[
+    {
+      messageEvent: {
+        content: "__content__",
+        sequence: (number) 0
+      }
+    },
+    {
+      streamError: {
+        $fault: "server",
+        $response: (undefined),
+        $retryable: (undefined),
+        $metadata: (undefined),
+        name: "StreamError",
+        code: (number) 0,
+        message: "__message__"
+      }
+    }
+  ],
+  $metadata: {
+    httpStatusCode: (number) 200,
+    requestId: (undefined),
+    extendedRequestId: (undefined),
+    cfId: (undefined),
+    attempts: (number) 1,
+    totalRetryDelay: (number) 0
+  }
+}
+

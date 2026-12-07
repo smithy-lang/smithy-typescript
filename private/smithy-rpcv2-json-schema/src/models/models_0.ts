@@ -59,6 +59,47 @@ export interface ComplexNestedErrorData {
 /**
  * @public
  */
+export interface DiscriminatedCircle {
+  radius?: number | undefined;
+}
+
+/**
+ * @public
+ */
+export type DefaultDiscriminatedShape =
+  | DefaultDiscriminatedShape.CircleMember
+  | DefaultDiscriminatedShape.$UnknownMember;
+
+/**
+ * @public
+ */
+export namespace DefaultDiscriminatedShape {
+  export interface CircleMember {
+    circle: DiscriminatedCircle;
+    $unknown?: never;
+  }
+
+  /**
+   * @public
+   */
+  export interface $UnknownMember {
+    circle?: never;
+    $unknown: [string, any];
+  }
+
+  /**
+   * @deprecated unused in schema-serde mode.
+   *
+   */
+  export interface Visitor<T> {
+    circle: (value: DiscriminatedCircle) => T;
+    _: (name: string, value: any) => T;
+  }
+}
+
+/**
+ * @public
+ */
 export interface Defaults {
   defaultString?: string | undefined;
   defaultBoolean?: boolean | undefined;
@@ -83,6 +124,65 @@ export interface Defaults {
   zeroLong?: number | undefined;
   zeroFloat?: number | undefined;
   zeroDouble?: number | undefined;
+}
+
+/**
+ * @public
+ */
+export type DiscriminatedLabel =
+  | DiscriminatedLabel.CodeMember
+  | DiscriminatedLabel.TextMember
+  | DiscriminatedLabel.$UnknownMember;
+
+/**
+ * @public
+ */
+export namespace DiscriminatedLabel {
+  export interface TextMember {
+    text: string;
+    code?: never;
+    $unknown?: never;
+  }
+
+  export interface CodeMember {
+    text?: never;
+    code: number;
+    $unknown?: never;
+  }
+
+  /**
+   * @public
+   */
+  export interface $UnknownMember {
+    text?: never;
+    code?: never;
+    $unknown: [string, any];
+  }
+
+  /**
+   * @deprecated unused in schema-serde mode.
+   *
+   */
+  export interface Visitor<T> {
+    text: (value: string) => T;
+    code: (value: number) => T;
+    _: (name: string, value: any) => T;
+  }
+}
+
+/**
+ * @public
+ */
+export interface DiscriminatedLabeled {
+  label?: DiscriminatedLabel | undefined;
+}
+
+/**
+ * @public
+ */
+export interface DiscriminatedRectangle {
+  width?: number | undefined;
+  height?: number | undefined;
 }
 
 /**
@@ -238,6 +338,83 @@ export interface TimestampFormatIgnoredIO {
 /**
  * @public
  */
+export interface DiscriminatedFrame {
+  content?: DiscriminatedShape | undefined;
+}
+
+/**
+ * @public
+ */
+export type DiscriminatedShape =
+  | DiscriminatedShape.CircleMember
+  | DiscriminatedShape.FrameMember
+  | DiscriminatedShape.LabeledMember
+  | DiscriminatedShape.RectangleMember
+  | DiscriminatedShape.$UnknownMember;
+
+/**
+ * @public
+ */
+export namespace DiscriminatedShape {
+  export interface CircleMember {
+    circle: DiscriminatedCircle;
+    rectangle?: never;
+    frame?: never;
+    labeled?: never;
+    $unknown?: never;
+  }
+
+  export interface RectangleMember {
+    circle?: never;
+    rectangle: DiscriminatedRectangle;
+    frame?: never;
+    labeled?: never;
+    $unknown?: never;
+  }
+
+  export interface FrameMember {
+    circle?: never;
+    rectangle?: never;
+    frame: DiscriminatedFrame;
+    labeled?: never;
+    $unknown?: never;
+  }
+
+  export interface LabeledMember {
+    circle?: never;
+    rectangle?: never;
+    frame?: never;
+    labeled: DiscriminatedLabeled;
+    $unknown?: never;
+  }
+
+  /**
+   * @public
+   */
+  export interface $UnknownMember {
+    circle?: never;
+    rectangle?: never;
+    frame?: never;
+    labeled?: never;
+    $unknown: [string, any];
+  }
+
+  /**
+   * @deprecated unused in schema-serde mode.
+   *
+   */
+  export interface Visitor<T> {
+    circle: (value: DiscriminatedCircle) => T;
+    rectangle: (value: DiscriminatedRectangle) => T;
+    frame: (value: DiscriminatedFrame) => T;
+    labeled: (value: DiscriminatedLabeled) => T;
+    _: (name: string, value: any) => T;
+  }
+}
+
+/**
+ * @public
+ */
 export interface RecursiveShapesInputOutputNested1 {
   foo?: string | undefined;
   nested?: RecursiveShapesInputOutputNested2 | undefined;
@@ -256,4 +433,13 @@ export interface RecursiveShapesInputOutputNested2 {
  */
 export interface RecursiveShapesInputOutput {
   nested?: RecursiveShapesInputOutputNested1 | undefined;
+}
+
+/**
+ * @public
+ */
+export interface DiscriminatedUnionStructure {
+  shape?: DiscriminatedShape | undefined;
+  defaultShape?: DefaultDiscriminatedShape | undefined;
+  shapes?: DiscriminatedShape[] | undefined;
 }

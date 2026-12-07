@@ -1,0 +1,43 @@
+POST https://localhost 
+/mock-required-endpoint/service/RpcV2JsonProtocol/operation/DiscriminatedUnionOperation
+
+content-type: application/json
+smithy-protocol: rpc-v2-json
+accept: application/json
+content-length: 178
+amz-sdk-invocation-id: 1111abcd-uuid-uuid-uuid-000000001111
+amz-sdk-request: attempt=1; max=3
+
+[Uint8Array (json)]
+{
+  "shape": {
+    "circle": {
+      "radius": 0
+    }
+  },
+  "defaultShape": {
+    "circle": {
+      "radius": 0
+    }
+  },
+  "shapes": [
+    {
+      "rectangle": {
+        "width": 0,
+        "height": 0
+      }
+    },
+    {
+      "frame": {
+        "content": {}
+      }
+    },
+    {
+      "labeled": {
+        "label": {
+          "code": 0
+        }
+      }
+    }
+  ]
+}

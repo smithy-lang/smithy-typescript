@@ -85,8 +85,8 @@ export class SmithyRpcV2CborServerProtocol extends RpcServerProtocol {
    * - Smithy-Protocol header MUST be present with value "rpc-v2-cbor".
    * - X-Amz-Target and X-Amzn-Target headers MUST NOT be present.
    */
-  protected override validateContentType(request: IHttpRequest): void {
-    super.validateContentType(request);
+  protected override validateContentType(request: IHttpRequest, allowEventStream = false): void {
+    super.validateContentType(request, allowEventStream);
     this.validateProtocolHeaders(request);
   }
 

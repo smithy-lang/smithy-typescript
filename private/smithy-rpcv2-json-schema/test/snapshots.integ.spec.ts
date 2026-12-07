@@ -9,6 +9,8 @@ import {
   BigIntegerOperation$,
   BigIntegerOperationCommand,
   ComplexError$,
+  DiscriminatedUnionOperation$,
+  DiscriminatedUnionOperationCommand,
   EmptyInputOutput$,
   EmptyInputOutputCommand,
   FractionalSeconds$,
@@ -60,6 +62,7 @@ describe("RpcV2JsonProtocolClient" + ` (${mode})`, () => {
     schemas: new Map<any, any>([
       [BigDecimalOperation$, BigDecimalOperationCommand],
       [BigIntegerOperation$, BigIntegerOperationCommand],
+      [DiscriminatedUnionOperation$, DiscriminatedUnionOperationCommand],
       [EmptyInputOutput$, EmptyInputOutputCommand],
       [FractionalSeconds$, FractionalSecondsCommand],
       [GreetingWithErrors$, GreetingWithErrorsCommand],

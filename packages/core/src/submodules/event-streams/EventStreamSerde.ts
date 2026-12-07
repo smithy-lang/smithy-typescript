@@ -130,7 +130,7 @@ export class EventStreamSerde {
           break;
         }
       }
-      const { additionalHeaders, body, eventType, explicitPayloadContentType } = this.writeEventBody(
+      const { additionalHeaders, body, eventType, explicitPayloadContentType, hasPayload } = this.writeEventBody(
         unionMember,
         unionSchema,
         event
@@ -139,7 +139,9 @@ export class EventStreamSerde {
       const headers: MessageHeaders = {
         ":event-type": { type: "string", value: eventType },
         ":message-type": { type: "string", value: "event" },
-        ":content-type": { type: "string", value: explicitPayloadContentType ?? defaultContentType },
+        ...(hasPayload
+          ? { ":content-type": { type: "string", value: explicitPayloadContentType ?? defaultContentType } }
+          : {}),
         ...additionalHeaders,
       };
 
@@ -359,6 +361,7 @@ export class EventStreamSerde {
     let eventType = unionMember;
     let explicitPayloadMember = null as null | string;
     let explicitPayloadContentType: undefined | string;
+    let hasPayload = true;
 
     const isKnownSchema = (() => {
       const struct = unionSchema.getSchema() as StaticStructureSchema;
@@ -407,7 +410,18 @@ export class EventStreamSerde {
           }
         }
 
-        if (explicitPayloadMember !== null) {
+        let hasPayloadMembers = false;
+        for (const [, memberSchema] of eventSchema.structIterator()) {
+          if (!memberSchema.getMergedTraits().eventHeader) {
+            hasPayloadMembers = true;
+            break;
+          }
+        }
+
+        if (!hasPayloadMembers) {
+          // An event whose members are all headers is sent with no payload.
+          hasPayload = false;
+        } else if (explicitPayloadMember !== null) {
           const payloadSchema = eventSchema.getMemberSchema(explicitPayloadMember);
           if (payloadSchema.isBlobSchema()) {
             explicitPayloadContentType = "application/octet-stream";
@@ -425,7 +439,9 @@ export class EventStreamSerde {
       }
     }
 
-    const messageSerialization: string | Uint8Array = serializer.flush() ?? new Uint8Array();
+    const messageSerialization: string | Uint8Array = hasPayload
+      ? (serializer.flush() ?? new Uint8Array())
+      : new Uint8Array();
 
     const body =
       typeof messageSerialization === "string"
@@ -437,6 +453,7 @@ export class EventStreamSerde {
       eventType,
       explicitPayloadContentType,
       additionalHeaders,
+      hasPayload,
     };
   }
 }

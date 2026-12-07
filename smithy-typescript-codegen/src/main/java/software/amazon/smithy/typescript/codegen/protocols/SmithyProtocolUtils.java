@@ -14,6 +14,7 @@ import software.amazon.smithy.model.shapes.Shape;
 import software.amazon.smithy.model.shapes.ShapeVisitor;
 import software.amazon.smithy.protocoltests.traits.HttpMalformedRequestTestCase;
 import software.amazon.smithy.protocoltests.traits.HttpMessageTestCase;
+import software.amazon.smithy.protocoltests.traits.eventstream.EventStreamTestCase;
 import software.amazon.smithy.typescript.codegen.HttpProtocolTestGenerator;
 import software.amazon.smithy.typescript.codegen.TypeScriptSettings;
 import software.amazon.smithy.typescript.codegen.integration.ProtocolGenerator;
@@ -55,7 +56,8 @@ public final class SmithyProtocolUtils {
             context,
             generator,
             SmithyProtocolUtils::filterProtocolTests,
-            SmithyProtocolUtils::filterMalformedRequestTests
+            SmithyProtocolUtils::filterMalformedRequestTests,
+            SmithyProtocolUtils::filterEventStreamTests
         ).run();
     }
 
@@ -66,6 +68,11 @@ public final class SmithyProtocolUtils {
         TypeScriptSettings settings
     ) {
         if (testCase.getTags().contains("defaults")) {
+            return true;
+        }
+
+        // TODO(rpcv2Json): discriminated unions are not implemented.
+        if (testCase.hasTag("discriminated-unions")) {
             return true;
         }
 
@@ -80,6 +87,15 @@ public final class SmithyProtocolUtils {
             return true;
         }
 
+        return false;
+    }
+
+    private static boolean filterEventStreamTests(
+        ServiceShape service,
+        OperationShape operation,
+        EventStreamTestCase testCase,
+        TypeScriptSettings settings
+    ) {
         return false;
     }
 
