@@ -139,6 +139,10 @@ const equivalentContents = (expected: any, generated: any): boolean => {
     return expected === generated;
   }
 
+  if (expected instanceof Date || generated instanceof Date) {
+    return expected instanceof Date && generated instanceof Date && expected.getTime() === generated.getTime();
+  }
+
   // If a test fails with an issue in the below 6 lines, it's likely
   // due to an issue in the nestedness or existence of the property
   // being compared.
@@ -207,6 +211,9 @@ function normalizeByteArrayType(data: any) {
   if (data instanceof Uint8Array) {
     return Uint8Array.from(data);
   }
+  if (data instanceof Date) {
+    return new Date(data.getTime());
+  }
   if (data instanceof String || data instanceof Boolean || data instanceof Number) {
     return data.valueOf();
   }
@@ -254,9 +261,7 @@ it("RpcV2JsonRequestBigDecimalSimpleValue:Request", async () => {
 
     expect(r.body, `Body was undefined.`).toBeDefined();
     const utf8Encoder = client.config.utf8Encoder;
-    const bodyString = `{
-        \"value\": \"1.5\"
-    }`;
+    const bodyString = "{\n    \"value\": \"1.5\"\n}";
     const unequalParts: any = compareEquivalentJsonBodies(bodyString, r.body.toString());
     expect(unequalParts).toBeUndefined();
   }
@@ -300,9 +305,7 @@ it("RpcV2JsonRequestBigDecimalHighPrecision:Request", async () => {
 
     expect(r.body, `Body was undefined.`).toBeDefined();
     const utf8Encoder = client.config.utf8Encoder;
-    const bodyString = `{
-        \"value\": \"0.100000000000000000000001\"
-    }`;
+    const bodyString = "{\n    \"value\": \"0.100000000000000000000001\"\n}";
     const unequalParts: any = compareEquivalentJsonBodies(bodyString, r.body.toString());
     expect(unequalParts).toBeUndefined();
   }
@@ -347,9 +350,7 @@ it("RpcV2JsonRequestBigDecimalNegativeHighPrecision:Request", async () => {
 
     expect(r.body, `Body was undefined.`).toBeDefined();
     const utf8Encoder = client.config.utf8Encoder;
-    const bodyString = `{
-        \"value\": \"-0.100000000000000000000001\"
-    }`;
+    const bodyString = "{\n    \"value\": \"-0.100000000000000000000001\"\n}";
     const unequalParts: any = compareEquivalentJsonBodies(bodyString, r.body.toString());
     expect(unequalParts).toBeUndefined();
   }
@@ -393,9 +394,7 @@ it("RpcV2JsonRequestBigDecimalLargeWithFraction:Request", async () => {
 
     expect(r.body, `Body was undefined.`).toBeDefined();
     const utf8Encoder = client.config.utf8Encoder;
-    const bodyString = `{
-        \"value\": \"100000000000000000000001.0\"
-    }`;
+    const bodyString = "{\n    \"value\": \"100000000000000000000001.0\"\n}";
     const unequalParts: any = compareEquivalentJsonBodies(bodyString, r.body.toString());
     expect(unequalParts).toBeUndefined();
   }
@@ -414,9 +413,7 @@ it("RpcV2JsonResponseBigDecimalSimpleValue:Response", async () => {
         "smithy-protocol": "rpc-v2-json",
         "content-type": "application/json",
       },
-      `{
-          "value": "1.5"
-      }`
+      "{\n    \"value\": \"1.5\"\n}"
     ),
   });
 
@@ -463,9 +460,7 @@ it("RpcV2JsonResponseBigDecimalHighPrecision:Response", async () => {
         "smithy-protocol": "rpc-v2-json",
         "content-type": "application/json",
       },
-      `{
-          "value": "0.100000000000000000000001"
-      }`
+      "{\n    \"value\": \"0.100000000000000000000001\"\n}"
     ),
   });
 
@@ -513,9 +508,7 @@ it("RpcV2JsonResponseBigDecimalNegativeHighPrecision:Response", async () => {
         "smithy-protocol": "rpc-v2-json",
         "content-type": "application/json",
       },
-      `{
-          "value": "-0.100000000000000000000001"
-      }`
+      "{\n    \"value\": \"-0.100000000000000000000001\"\n}"
     ),
   });
 
@@ -562,9 +555,7 @@ it("RpcV2JsonResponseBigDecimalLargeWithFraction:Response", async () => {
         "smithy-protocol": "rpc-v2-json",
         "content-type": "application/json",
       },
-      `{
-          "value": "100000000000000000000001.0"
-      }`
+      "{\n    \"value\": \"100000000000000000000001.0\"\n}"
     ),
   });
 
@@ -634,9 +625,7 @@ it("RpcV2JsonRequestBigIntegerSimpleValue:Request", async () => {
 
     expect(r.body, `Body was undefined.`).toBeDefined();
     const utf8Encoder = client.config.utf8Encoder;
-    const bodyString = `{
-        \"value\": \"42\"
-    }`;
+    const bodyString = "{\n    \"value\": \"42\"\n}";
     const unequalParts: any = compareEquivalentJsonBodies(bodyString, r.body.toString());
     expect(unequalParts).toBeUndefined();
   }
@@ -680,9 +669,7 @@ it("RpcV2JsonRequestBigIntegerExceedingLongRange:Request", async () => {
 
     expect(r.body, `Body was undefined.`).toBeDefined();
     const utf8Encoder = client.config.utf8Encoder;
-    const bodyString = `{
-        \"value\": \"9223372036854775808\"
-    }`;
+    const bodyString = "{\n    \"value\": \"9223372036854775808\"\n}";
     const unequalParts: any = compareEquivalentJsonBodies(bodyString, r.body.toString());
     expect(unequalParts).toBeUndefined();
   }
@@ -726,9 +713,7 @@ it("RpcV2JsonRequestBigIntegerNegativeLargeValue:Request", async () => {
 
     expect(r.body, `Body was undefined.`).toBeDefined();
     const utf8Encoder = client.config.utf8Encoder;
-    const bodyString = `{
-        \"value\": \"-9223372036854775809\"
-    }`;
+    const bodyString = "{\n    \"value\": \"-9223372036854775809\"\n}";
     const unequalParts: any = compareEquivalentJsonBodies(bodyString, r.body.toString());
     expect(unequalParts).toBeUndefined();
   }
@@ -747,9 +732,7 @@ it("RpcV2JsonResponseBigIntegerSimpleValue:Response", async () => {
         "smithy-protocol": "rpc-v2-json",
         "content-type": "application/json",
       },
-      `{
-          "value": "42"
-      }`
+      "{\n    \"value\": \"42\"\n}"
     ),
   });
 
@@ -796,9 +779,7 @@ it("RpcV2JsonResponseBigIntegerExceedingLongRange:Response", async () => {
         "smithy-protocol": "rpc-v2-json",
         "content-type": "application/json",
       },
-      `{
-          "value": "9223372036854775808"
-      }`
+      "{\n    \"value\": \"9223372036854775808\"\n}"
     ),
   });
 
@@ -845,9 +826,7 @@ it("RpcV2JsonResponseBigIntegerNegativeLargeValue:Response", async () => {
         "smithy-protocol": "rpc-v2-json",
         "content-type": "application/json",
       },
-      `{
-          "value": "-9223372036854775809"
-      }`
+      "{\n    \"value\": \"-9223372036854775809\"\n}"
     ),
   });
 
@@ -1751,7 +1730,7 @@ it("RpcV2JsonRequestEmptyInput:Request", async () => {
 
     expect(r.body, `Body was undefined.`).toBeDefined();
     const utf8Encoder = client.config.utf8Encoder;
-    const bodyString = `{}`;
+    const bodyString = "{}";
     const unequalParts: any = compareEquivalentJsonBodies(bodyString, r.body.toString());
     expect(unequalParts).toBeUndefined();
   }
@@ -1770,7 +1749,7 @@ it("RpcV2JsonResponseEmptyOutput:Response", async () => {
         "smithy-protocol": "rpc-v2-json",
         "content-type": "application/json",
       },
-      `{}`
+      "{}"
     ),
   });
 
@@ -1800,7 +1779,7 @@ it("RpcV2JsonResponseEmptyOutputNoBody:Response", async () => {
         "smithy-protocol": "rpc-v2-json",
         "content-type": "application/json",
       },
-      ``
+      ""
     ),
   });
 
@@ -1830,9 +1809,7 @@ it("RpcV2JsonResponseDateTimeWithFractionalSeconds:Response", async () => {
         "smithy-protocol": "rpc-v2-json",
         "content-type": "application/json",
       },
-      `{
-          "datetime": 946845296.123
-      }`
+      "{\n    \"datetime\": 946845296.123\n}"
     ),
   });
 
@@ -1878,10 +1855,7 @@ it("RpcV2JsonResponseInvalidGreetingError:Error:GreetingWithErrors", async () =>
         "smithy-protocol": "rpc-v2-json",
         "content-type": "application/json",
       },
-      `{
-          "__type": "smithy.protocoltests.rpcv2Json#InvalidGreeting",
-          "Message": "Hi"
-      }`
+      "{\n    \"__type\": \"smithy.protocoltests.rpcv2Json#InvalidGreeting\",\n    \"Message\": \"Hi\"\n}"
     ),
   });
 
@@ -1932,13 +1906,7 @@ it("RpcV2JsonResponseComplexError:Error:GreetingWithErrors", async () => {
         "smithy-protocol": "rpc-v2-json",
         "content-type": "application/json",
       },
-      `{
-          "__type": "smithy.protocoltests.rpcv2Json#ComplexError",
-          "TopLevel": "Top level",
-          "Nested": {
-              "Foo": "bar"
-          }
-      }`
+      "{\n    \"__type\": \"smithy.protocoltests.rpcv2Json#ComplexError\",\n    \"TopLevel\": \"Top level\",\n    \"Nested\": {\n        \"Foo\": \"bar\"\n    }\n}"
     ),
   });
 
@@ -1989,9 +1957,7 @@ it("RpcV2JsonResponseEmptyComplexError:Error:GreetingWithErrors", async () => {
         "smithy-protocol": "rpc-v2-json",
         "content-type": "application/json",
       },
-      `{
-          "__type": "smithy.protocoltests.rpcv2Json#ComplexError"
-      }`
+      "{\n    \"__type\": \"smithy.protocoltests.rpcv2Json#ComplexError\"\n}"
     ),
   });
 
@@ -2064,7 +2030,7 @@ it("RpcV2JsonResponseNoOutput:Response", async () => {
       {
         "smithy-protocol": "rpc-v2-json",
       },
-      ``
+      ""
     ),
   });
 
@@ -2094,7 +2060,7 @@ it("RpcV2JsonResponseNoOutputClientAllowsEmptyJsonObject:Response", async () => 
         "smithy-protocol": "rpc-v2-json",
         "content-type": "application/json",
       },
-      `{}`
+      "{}"
     ),
   });
 
@@ -2125,7 +2091,7 @@ it("RpcV2JsonResponseNoOutputClientAllowsEmptyBody:Response", async () => {
         "smithy-protocol": "rpc-v2-json",
         "content-type": "application/json",
       },
-      ``
+      ""
     ),
   });
 
@@ -2180,33 +2146,7 @@ it.skip("RpcV2JsonRequestClientPopulatesDefaultValuesInInput:Request", async () 
 
     expect(r.body, `Body was undefined.`).toBeDefined();
     const utf8Encoder = client.config.utf8Encoder;
-    const bodyString = `{
-        \"defaults\": {
-            \"defaultString\": \"hi\",
-            \"defaultBoolean\": true,
-            \"defaultList\": [],
-            \"defaultTimestamp\": 0,
-            \"defaultBlob\": \"YWJj\",
-            \"defaultByte\": 1,
-            \"defaultShort\": 1,
-            \"defaultInteger\": 10,
-            \"defaultLong\": 100,
-            \"defaultFloat\": 1.0,
-            \"defaultDouble\": 1.0,
-            \"defaultMap\": {},
-            \"defaultEnum\": \"FOO\",
-            \"defaultIntEnum\": 1,
-            \"emptyString\": \"\",
-            \"falseBoolean\": false,
-            \"emptyBlob\": \"\",
-            \"zeroByte\": 0,
-            \"zeroShort\": 0,
-            \"zeroInteger\": 0,
-            \"zeroLong\": 0,
-            \"zeroFloat\": 0.0,
-            \"zeroDouble\": 0.0
-        }
-    }`;
+    const bodyString = "{\n    \"defaults\": {\n        \"defaultString\": \"hi\",\n        \"defaultBoolean\": true,\n        \"defaultList\": [],\n        \"defaultTimestamp\": 0,\n        \"defaultBlob\": \"YWJj\",\n        \"defaultByte\": 1,\n        \"defaultShort\": 1,\n        \"defaultInteger\": 10,\n        \"defaultLong\": 100,\n        \"defaultFloat\": 1.0,\n        \"defaultDouble\": 1.0,\n        \"defaultMap\": {},\n        \"defaultEnum\": \"FOO\",\n        \"defaultIntEnum\": 1,\n        \"emptyString\": \"\",\n        \"falseBoolean\": false,\n        \"emptyBlob\": \"\",\n        \"zeroByte\": 0,\n        \"zeroShort\": 0,\n        \"zeroInteger\": 0,\n        \"zeroLong\": 0,\n        \"zeroFloat\": 0.0,\n        \"zeroDouble\": 0.0\n    }\n}";
     const unequalParts: any = compareEquivalentJsonBodies(bodyString, r.body.toString());
     expect(unequalParts).toBeUndefined();
   }
@@ -2248,7 +2188,7 @@ it.skip("RpcV2JsonRequestClientSkipsTopLevelDefaultValuesInInput:Request", async
 
     expect(r.body, `Body was undefined.`).toBeDefined();
     const utf8Encoder = client.config.utf8Encoder;
-    const bodyString = `{}`;
+    const bodyString = "{}";
     const unequalParts: any = compareEquivalentJsonBodies(bodyString, r.body.toString());
     expect(unequalParts).toBeUndefined();
   }
@@ -2319,33 +2259,7 @@ it.skip("RpcV2JsonRequestClientUsesExplicitlyProvidedMemberValuesOverDefaults:Re
 
     expect(r.body, `Body was undefined.`).toBeDefined();
     const utf8Encoder = client.config.utf8Encoder;
-    const bodyString = `{
-        \"defaults\": {
-            \"defaultString\": \"bye\",
-            \"defaultBoolean\": true,
-            \"defaultList\": [\"a\"],
-            \"defaultTimestamp\": 1,
-            \"defaultBlob\": \"aGk=\",
-            \"defaultByte\": 2,
-            \"defaultShort\": 2,
-            \"defaultInteger\": 20,
-            \"defaultLong\": 200,
-            \"defaultFloat\": 2.0,
-            \"defaultDouble\": 2.0,
-            \"defaultMap\": {\"name\": \"Jack\"},
-            \"defaultEnum\": \"BAR\",
-            \"defaultIntEnum\": 2,
-            \"emptyString\": \"foo\",
-            \"falseBoolean\": true,
-            \"emptyBlob\": \"aGk=\",
-            \"zeroByte\": 1,
-            \"zeroShort\": 1,
-            \"zeroInteger\": 1,
-            \"zeroLong\": 1,
-            \"zeroFloat\": 1.0,
-            \"zeroDouble\": 1.0
-        }
-    }`;
+    const bodyString = "{\n    \"defaults\": {\n        \"defaultString\": \"bye\",\n        \"defaultBoolean\": true,\n        \"defaultList\": [\"a\"],\n        \"defaultTimestamp\": 1,\n        \"defaultBlob\": \"aGk=\",\n        \"defaultByte\": 2,\n        \"defaultShort\": 2,\n        \"defaultInteger\": 20,\n        \"defaultLong\": 200,\n        \"defaultFloat\": 2.0,\n        \"defaultDouble\": 2.0,\n        \"defaultMap\": {\"name\": \"Jack\"},\n        \"defaultEnum\": \"BAR\",\n        \"defaultIntEnum\": 2,\n        \"emptyString\": \"foo\",\n        \"falseBoolean\": true,\n        \"emptyBlob\": \"aGk=\",\n        \"zeroByte\": 1,\n        \"zeroShort\": 1,\n        \"zeroInteger\": 1,\n        \"zeroLong\": 1,\n        \"zeroFloat\": 1.0,\n        \"zeroDouble\": 1.0\n    }\n}";
     const unequalParts: any = compareEquivalentJsonBodies(bodyString, r.body.toString());
     expect(unequalParts).toBeUndefined();
   }
@@ -2389,17 +2303,15 @@ it.skip("RpcV2JsonRequestClientUsesExplicitlyProvidedValuesInTopLevel:Request", 
 
     expect(r.body, `Body was undefined.`).toBeDefined();
     const utf8Encoder = client.config.utf8Encoder;
-    const bodyString = `{
-        \"topLevelDefault\": \"hi\",
-        \"otherTopLevelDefault\": 0
-    }`;
+    const bodyString = "{\n    \"topLevelDefault\": \"hi\",\n    \"otherTopLevelDefault\": 0\n}";
     const unequalParts: any = compareEquivalentJsonBodies(bodyString, r.body.toString());
     expect(unequalParts).toBeUndefined();
   }
 });
 
 /**
- * Typically, non top-level members would have defaults filled in, but if they have the clientOptional trait, the defaults should be ignored.
+ * Typically, non top-level members would have defaults filled in, but if they have the clientOptional trait, the defaults should be
+ * ignored.
  */
 it.skip("RpcV2JsonRequestClientIgnoresNonTopLevelDefaultsOnMembersWithClientOptional:Request", async () => {
   const client = new RpcV2JsonProtocolClient({
@@ -2436,9 +2348,7 @@ it.skip("RpcV2JsonRequestClientIgnoresNonTopLevelDefaultsOnMembersWithClientOpti
 
     expect(r.body, `Body was undefined.`).toBeDefined();
     const utf8Encoder = client.config.utf8Encoder;
-    const bodyString = `{
-        \"clientOptionalDefaults\": {}
-    }`;
+    const bodyString = "{\n    \"clientOptionalDefaults\": {}\n}";
     const unequalParts: any = compareEquivalentJsonBodies(bodyString, r.body.toString());
     expect(unequalParts).toBeUndefined();
   }
@@ -2457,7 +2367,7 @@ it.skip("RpcV2JsonResponseClientPopulatesDefaultsValuesWhenMissingInResponse:Res
         "smithy-protocol": "rpc-v2-json",
         "content-type": "application/json",
       },
-      `{}`
+      "{}"
     ),
   });
 
@@ -2527,31 +2437,7 @@ it.skip("RpcV2JsonResponseClientIgnoresDefaultValuesIfMemberValuesArePresentInRe
         "smithy-protocol": "rpc-v2-json",
         "content-type": "application/json",
       },
-      `{
-          "defaultString": "bye",
-          "defaultBoolean": false,
-          "defaultList": ["a"],
-          "defaultTimestamp": 2,
-          "defaultBlob": "aGk=",
-          "defaultByte": 2,
-          "defaultShort": 2,
-          "defaultInteger": 20,
-          "defaultLong": 200,
-          "defaultFloat": 2.0,
-          "defaultDouble": 2.0,
-          "defaultMap": {"name": "Jack"},
-          "defaultEnum": "BAR",
-          "defaultIntEnum": 2,
-          "emptyString": "foo",
-          "falseBoolean": true,
-          "emptyBlob": "aGk=",
-          "zeroByte": 1,
-          "zeroShort": 1,
-          "zeroInteger": 1,
-          "zeroLong": 1,
-          "zeroFloat": 1.0,
-          "zeroDouble": 1.0
-      }`
+      "{\n    \"defaultString\": \"bye\",\n    \"defaultBoolean\": false,\n    \"defaultList\": [\"a\"],\n    \"defaultTimestamp\": 2,\n    \"defaultBlob\": \"aGk=\",\n    \"defaultByte\": 2,\n    \"defaultShort\": 2,\n    \"defaultInteger\": 20,\n    \"defaultLong\": 200,\n    \"defaultFloat\": 2.0,\n    \"defaultDouble\": 2.0,\n    \"defaultMap\": {\"name\": \"Jack\"},\n    \"defaultEnum\": \"BAR\",\n    \"defaultIntEnum\": 2,\n    \"emptyString\": \"foo\",\n    \"falseBoolean\": true,\n    \"emptyBlob\": \"aGk=\",\n    \"zeroByte\": 1,\n    \"zeroShort\": 1,\n    \"zeroInteger\": 1,\n    \"zeroLong\": 1,\n    \"zeroFloat\": 1.0,\n    \"zeroDouble\": 1.0\n}"
     ),
   });
 
@@ -2647,7 +2533,7 @@ it("RpcV2JsonRequestOptionalInput:Request", async () => {
 
     expect(r.body, `Body was undefined.`).toBeDefined();
     const utf8Encoder = client.config.utf8Encoder;
-    const bodyString = `{}`;
+    const bodyString = "{}";
     const unequalParts: any = compareEquivalentJsonBodies(bodyString, r.body.toString());
     expect(unequalParts).toBeUndefined();
   }
@@ -2666,7 +2552,7 @@ it("RpcV2JsonResponseOptionalOutput:Response", async () => {
         "smithy-protocol": "rpc-v2-json",
         "content-type": "application/json",
       },
-      `{}`
+      "{}"
     ),
   });
 
@@ -2731,20 +2617,7 @@ it("RpcV2JsonRequestRecursiveShapes:Request", async () => {
 
     expect(r.body, `Body was undefined.`).toBeDefined();
     const utf8Encoder = client.config.utf8Encoder;
-    const bodyString = `{
-        \"nested\": {
-            \"foo\": \"Foo1\",
-            \"nested\": {
-                \"bar\": \"Bar1\",
-                \"recursiveMember\": {
-                    \"foo\": \"Foo2\",
-                    \"nested\": {
-                        \"bar\": \"Bar2\"
-                    }
-                }
-            }
-        }
-    }`;
+    const bodyString = "{\n    \"nested\": {\n        \"foo\": \"Foo1\",\n        \"nested\": {\n            \"bar\": \"Bar1\",\n            \"recursiveMember\": {\n                \"foo\": \"Foo2\",\n                \"nested\": {\n                    \"bar\": \"Bar2\"\n                }\n            }\n        }\n    }\n}";
     const unequalParts: any = compareEquivalentJsonBodies(bodyString, r.body.toString());
     expect(unequalParts).toBeUndefined();
   }
@@ -2763,20 +2636,7 @@ it("RpcV2JsonResponseRecursiveShapes:Response", async () => {
         "smithy-protocol": "rpc-v2-json",
         "content-type": "application/json",
       },
-      `{
-          "nested": {
-              "foo": "Foo1",
-              "nested": {
-                  "bar": "Bar1",
-                  "recursiveMember": {
-                      "foo": "Foo2",
-                      "nested": {
-                          "bar": "Bar2"
-                      }
-                  }
-              }
-          }
-      }`
+      "{\n    \"nested\": {\n        \"foo\": \"Foo1\",\n        \"nested\": {\n            \"bar\": \"Bar1\",\n            \"recursiveMember\": {\n                \"foo\": \"Foo2\",\n                \"nested\": {\n                    \"bar\": \"Bar2\"\n                }\n            }\n        }\n    }\n}"
     ),
   });
 
@@ -2864,16 +2724,7 @@ it("RpcV2JsonRequestMaps:Request", async () => {
 
     expect(r.body, `Body was undefined.`).toBeDefined();
     const utf8Encoder = client.config.utf8Encoder;
-    const bodyString = `{
-        \"denseStructMap\": {
-            \"foo\": {
-                \"hi\": \"there\"
-            },
-            \"baz\": {
-                \"hi\": \"bye\"
-            }
-        }
-    }`;
+    const bodyString = "{\n    \"denseStructMap\": {\n        \"foo\": {\n            \"hi\": \"there\"\n        },\n        \"baz\": {\n            \"hi\": \"bye\"\n        }\n    }\n}";
     const unequalParts: any = compareEquivalentJsonBodies(bodyString, r.body.toString());
     expect(unequalParts).toBeUndefined();
   }
@@ -2921,14 +2772,7 @@ it("RpcV2JsonRequestSerializesZeroValuesInMaps:Request", async () => {
 
     expect(r.body, `Body was undefined.`).toBeDefined();
     const utf8Encoder = client.config.utf8Encoder;
-    const bodyString = `{
-        \"denseNumberMap\": {
-            \"x\": 0
-        },
-        \"denseBooleanMap\": {
-            \"x\": false
-        }
-    }`;
+    const bodyString = "{\n    \"denseNumberMap\": {\n        \"x\": 0\n    },\n    \"denseBooleanMap\": {\n        \"x\": false\n    }\n}";
     const unequalParts: any = compareEquivalentJsonBodies(bodyString, r.body.toString());
     expect(unequalParts).toBeUndefined();
   }
@@ -2978,12 +2822,7 @@ it("RpcV2JsonRequestSerializesDenseSetMap:Request", async () => {
 
     expect(r.body, `Body was undefined.`).toBeDefined();
     const utf8Encoder = client.config.utf8Encoder;
-    const bodyString = `{
-        \"denseSetMap\": {
-            \"x\": [],
-            \"y\": [\"a\", \"b\"]
-        }
-    }`;
+    const bodyString = "{\n    \"denseSetMap\": {\n        \"x\": [],\n        \"y\": [\"a\", \"b\"]\n    }\n}";
     const unequalParts: any = compareEquivalentJsonBodies(bodyString, r.body.toString());
     expect(unequalParts).toBeUndefined();
   }
@@ -3002,16 +2841,7 @@ it("RpcV2JsonResponseMaps:Response", async () => {
         "smithy-protocol": "rpc-v2-json",
         "content-type": "application/json",
       },
-      `{
-          "denseStructMap": {
-              "foo": {
-                  "hi": "there"
-              },
-              "baz": {
-                  "hi": "bye"
-              }
-          }
-      }`
+      "{\n    \"denseStructMap\": {\n        \"foo\": {\n            \"hi\": \"there\"\n        },\n        \"baz\": {\n            \"hi\": \"bye\"\n        }\n    }\n}"
     ),
   });
 
@@ -3064,14 +2894,7 @@ it("RpcV2JsonResponseDeserializesZeroValuesInMaps:Response", async () => {
         "smithy-protocol": "rpc-v2-json",
         "content-type": "application/json",
       },
-      `{
-          "denseNumberMap": {
-              "x": 0
-          },
-          "denseBooleanMap": {
-              "x": false
-          }
-      }`
+      "{\n    \"denseNumberMap\": {\n        \"x\": 0\n    },\n    \"denseBooleanMap\": {\n        \"x\": false\n    }\n}"
     ),
   });
 
@@ -3122,12 +2945,7 @@ it("RpcV2JsonResponseDeserializesDenseSetMap:Response", async () => {
         "smithy-protocol": "rpc-v2-json",
         "content-type": "application/json",
       },
-      `{
-          "denseSetMap": {
-              "x": [],
-              "y": ["a", "b"]
-          }
-      }`
+      "{\n    \"denseSetMap\": {\n        \"x\": [],\n        \"y\": [\"a\", \"b\"]\n    }\n}"
     ),
   });
 
@@ -3255,60 +3073,7 @@ it("RpcV2JsonRequestLists:Request", async () => {
 
     expect(r.body, `Body was undefined.`).toBeDefined();
     const utf8Encoder = client.config.utf8Encoder;
-    const bodyString = `{
-        \"stringList\": [
-            \"foo\",
-            \"bar\"
-        ],
-        \"stringSet\": [
-            \"foo\",
-            \"bar\"
-        ],
-        \"integerList\": [
-            1,
-            2
-        ],
-        \"booleanList\": [
-            true,
-            false
-        ],
-        \"timestampList\": [
-            1398796238,
-            1398796238
-        ],
-        \"enumList\": [
-            \"Foo\",
-            \"0\"
-        ],
-        \"intEnumList\": [
-            1,
-            2
-        ],
-        \"nestedStringList\": [
-            [
-                \"foo\",
-                \"bar\"
-            ],
-            [
-                \"baz\",
-                \"qux\"
-            ]
-        ],
-        \"structureList\": [
-            {
-                \"a\": \"1\",
-                \"b\": \"2\"
-            },
-            {
-                \"a\": \"3\",
-                \"b\": \"4\"
-            }
-        ],
-        \"blobList\": [
-            \"Zm9v\",
-            \"YmFy\"
-        ]
-    }`;
+    const bodyString = "{\n    \"stringList\": [\n        \"foo\",\n        \"bar\"\n    ],\n    \"stringSet\": [\n        \"foo\",\n        \"bar\"\n    ],\n    \"integerList\": [\n        1,\n        2\n    ],\n    \"booleanList\": [\n        true,\n        false\n    ],\n    \"timestampList\": [\n        1398796238,\n        1398796238\n    ],\n    \"enumList\": [\n        \"Foo\",\n        \"0\"\n    ],\n    \"intEnumList\": [\n        1,\n        2\n    ],\n    \"nestedStringList\": [\n        [\n            \"foo\",\n            \"bar\"\n        ],\n        [\n            \"baz\",\n            \"qux\"\n        ]\n    ],\n    \"structureList\": [\n        {\n            \"a\": \"1\",\n            \"b\": \"2\"\n        },\n        {\n            \"a\": \"3\",\n            \"b\": \"4\"\n        }\n    ],\n    \"blobList\": [\n        \"Zm9v\",\n        \"YmFy\"\n    ]\n}";
     const unequalParts: any = compareEquivalentJsonBodies(bodyString, r.body.toString());
     expect(unequalParts).toBeUndefined();
   }
@@ -3352,9 +3117,7 @@ it("RpcV2JsonRequestListsEmpty:Request", async () => {
 
     expect(r.body, `Body was undefined.`).toBeDefined();
     const utf8Encoder = client.config.utf8Encoder;
-    const bodyString = `{
-        \"stringList\": []
-    }`;
+    const bodyString = "{\n    \"stringList\": []\n}";
     const unequalParts: any = compareEquivalentJsonBodies(bodyString, r.body.toString());
     expect(unequalParts).toBeUndefined();
   }
@@ -3373,60 +3136,7 @@ it("RpcV2JsonResponseLists:Response", async () => {
         "smithy-protocol": "rpc-v2-json",
         "content-type": "application/json",
       },
-      `{
-          "stringList": [
-              "foo",
-              "bar"
-          ],
-          "stringSet": [
-              "foo",
-              "bar"
-          ],
-          "integerList": [
-              1,
-              2
-          ],
-          "booleanList": [
-              true,
-              false
-          ],
-          "timestampList": [
-              1398796238,
-              1398796238
-          ],
-          "enumList": [
-              "Foo",
-              "0"
-          ],
-          "intEnumList": [
-              1,
-              2
-          ],
-          "nestedStringList": [
-              [
-                  "foo",
-                  "bar"
-              ],
-              [
-                  "baz",
-                  "qux"
-              ]
-          ],
-          "structureList": [
-              {
-                  "a": "1",
-                  "b": "2"
-              },
-              {
-                  "a": "3",
-                  "b": "4"
-              }
-          ],
-          "blobList": [
-              "Zm9v",
-              "YmFy"
-          ]
-      }`
+      "{\n    \"stringList\": [\n        \"foo\",\n        \"bar\"\n    ],\n    \"stringSet\": [\n        \"foo\",\n        \"bar\"\n    ],\n    \"integerList\": [\n        1,\n        2\n    ],\n    \"booleanList\": [\n        true,\n        false\n    ],\n    \"timestampList\": [\n        1398796238,\n        1398796238\n    ],\n    \"enumList\": [\n        \"Foo\",\n        \"0\"\n    ],\n    \"intEnumList\": [\n        1,\n        2\n    ],\n    \"nestedStringList\": [\n        [\n            \"foo\",\n            \"bar\"\n        ],\n        [\n            \"baz\",\n            \"qux\"\n        ]\n    ],\n    \"structureList\": [\n        {\n            \"a\": \"1\",\n            \"b\": \"2\"\n        },\n        {\n            \"a\": \"3\",\n            \"b\": \"4\"\n        }\n    ],\n    \"blobList\": [\n        \"Zm9v\",\n        \"YmFy\"\n    ]\n}"
     ),
   });
 
@@ -3523,9 +3233,7 @@ it("RpcV2JsonResponseListsEmpty:Response", async () => {
         "smithy-protocol": "rpc-v2-json",
         "content-type": "application/json",
       },
-      `{
-          "stringList": []
-      }`
+      "{\n    \"stringList\": []\n}"
     ),
   });
 
@@ -3603,16 +3311,7 @@ it("RpcV2JsonRequestSparseMaps:Request", async () => {
 
     expect(r.body, `Body was undefined.`).toBeDefined();
     const utf8Encoder = client.config.utf8Encoder;
-    const bodyString = `{
-        \"sparseStructMap\": {
-            \"foo\": {
-                \"hi\": \"there\"
-            },
-            \"baz\": {
-                \"hi\": \"bye\"
-            }
-        }
-    }`;
+    const bodyString = "{\n    \"sparseStructMap\": {\n        \"foo\": {\n            \"hi\": \"there\"\n        },\n        \"baz\": {\n            \"hi\": \"bye\"\n        }\n    }\n}";
     const unequalParts: any = compareEquivalentJsonBodies(bodyString, r.body.toString());
     expect(unequalParts).toBeUndefined();
   }
@@ -3666,20 +3365,7 @@ it("RpcV2JsonRequestSerializesNullMapValues:Request", async () => {
 
     expect(r.body, `Body was undefined.`).toBeDefined();
     const utf8Encoder = client.config.utf8Encoder;
-    const bodyString = `{
-        \"sparseBooleanMap\": {
-            \"x\": null
-        },
-        \"sparseNumberMap\": {
-            \"x\": null
-        },
-        \"sparseStringMap\": {
-            \"x\": null
-        },
-        \"sparseStructMap\": {
-            \"x\": null
-        }
-    }`;
+    const bodyString = "{\n    \"sparseBooleanMap\": {\n        \"x\": null\n    },\n    \"sparseNumberMap\": {\n        \"x\": null\n    },\n    \"sparseStringMap\": {\n        \"x\": null\n    },\n    \"sparseStructMap\": {\n        \"x\": null\n    }\n}";
     const unequalParts: any = compareEquivalentJsonBodies(bodyString, r.body.toString());
     expect(unequalParts).toBeUndefined();
   }
@@ -3729,12 +3415,7 @@ it("RpcV2JsonRequestSerializesSparseSetMap:Request", async () => {
 
     expect(r.body, `Body was undefined.`).toBeDefined();
     const utf8Encoder = client.config.utf8Encoder;
-    const bodyString = `{
-        \"sparseSetMap\": {
-            \"x\": [],
-            \"y\": [\"a\", \"b\"]
-        }
-    }`;
+    const bodyString = "{\n    \"sparseSetMap\": {\n        \"x\": [],\n        \"y\": [\"a\", \"b\"]\n    }\n}";
     const unequalParts: any = compareEquivalentJsonBodies(bodyString, r.body.toString());
     expect(unequalParts).toBeUndefined();
   }
@@ -3785,13 +3466,7 @@ it("RpcV2JsonRequestSerializesSparseSetMapAndRetainsNull:Request", async () => {
 
     expect(r.body, `Body was undefined.`).toBeDefined();
     const utf8Encoder = client.config.utf8Encoder;
-    const bodyString = `{
-        \"sparseSetMap\": {
-            \"x\": [],
-            \"y\": [\"a\", \"b\"],
-            \"z\": null
-        }
-    }`;
+    const bodyString = "{\n    \"sparseSetMap\": {\n        \"x\": [],\n        \"y\": [\"a\", \"b\"],\n        \"z\": null\n    }\n}";
     const unequalParts: any = compareEquivalentJsonBodies(bodyString, r.body.toString());
     expect(unequalParts).toBeUndefined();
   }
@@ -3839,14 +3514,7 @@ it("RpcV2JsonRequestSerializesZeroValuesInSparseMaps:Request", async () => {
 
     expect(r.body, `Body was undefined.`).toBeDefined();
     const utf8Encoder = client.config.utf8Encoder;
-    const bodyString = `{
-        \"sparseNumberMap\": {
-            \"x\": 0
-        },
-        \"sparseBooleanMap\": {
-            \"x\": false
-        }
-    }`;
+    const bodyString = "{\n    \"sparseNumberMap\": {\n        \"x\": 0\n    },\n    \"sparseBooleanMap\": {\n        \"x\": false\n    }\n}";
     const unequalParts: any = compareEquivalentJsonBodies(bodyString, r.body.toString());
     expect(unequalParts).toBeUndefined();
   }
@@ -3865,16 +3533,7 @@ it("RpcV2JsonResponseSparseJsonMaps:Response", async () => {
         "smithy-protocol": "rpc-v2-json",
         "content-type": "application/json",
       },
-      `{
-          "sparseStructMap": {
-              "foo": {
-                  "hi": "there"
-              },
-              "baz": {
-                  "hi": "bye"
-              }
-          }
-      }`
+      "{\n    \"sparseStructMap\": {\n        \"foo\": {\n            \"hi\": \"there\"\n        },\n        \"baz\": {\n            \"hi\": \"bye\"\n        }\n    }\n}"
     ),
   });
 
@@ -3927,20 +3586,7 @@ it("RpcV2JsonResponseDeserializesNullMapValues:Response", async () => {
         "smithy-protocol": "rpc-v2-json",
         "content-type": "application/json",
       },
-      `{
-          "sparseBooleanMap": {
-              "x": null
-          },
-          "sparseNumberMap": {
-              "x": null
-          },
-          "sparseStringMap": {
-              "x": null
-          },
-          "sparseStructMap": {
-              "x": null
-          }
-      }`
+      "{\n    \"sparseBooleanMap\": {\n        \"x\": null\n    },\n    \"sparseNumberMap\": {\n        \"x\": null\n    },\n    \"sparseStringMap\": {\n        \"x\": null\n    },\n    \"sparseStructMap\": {\n        \"x\": null\n    }\n}"
     ),
   });
 
@@ -3997,12 +3643,7 @@ it("RpcV2JsonResponseDeserializesSparseSetMap:Response", async () => {
         "smithy-protocol": "rpc-v2-json",
         "content-type": "application/json",
       },
-      `{
-          "sparseSetMap": {
-              "x": [],
-              "y": ["a", "b"]
-          }
-      }`
+      "{\n    \"sparseSetMap\": {\n        \"x\": [],\n        \"y\": [\"a\", \"b\"]\n    }\n}"
     ),
   });
 
@@ -4055,13 +3696,7 @@ it("RpcV2JsonResponseDeserializesSparseSetMapAndRetainsNull:Response", async () 
         "smithy-protocol": "rpc-v2-json",
         "content-type": "application/json",
       },
-      `{
-          "sparseSetMap": {
-              "x": [],
-              "y": ["a", "b"],
-              "z": null
-          }
-      }`
+      "{\n    \"sparseSetMap\": {\n        \"x\": [],\n        \"y\": [\"a\", \"b\"],\n        \"z\": null\n    }\n}"
     ),
   });
 
@@ -4115,14 +3750,7 @@ it("RpcV2JsonResponseDeserializesZeroValuesInSparseMaps:Response", async () => {
         "smithy-protocol": "rpc-v2-json",
         "content-type": "application/json",
       },
-      `{
-          "sparseNumberMap": {
-              "x": 0
-          },
-          "sparseBooleanMap": {
-              "x": false
-          }
-      }`
+      "{\n    \"sparseNumberMap\": {\n        \"x\": 0\n    },\n    \"sparseBooleanMap\": {\n        \"x\": false\n    }\n}"
     ),
   });
 
@@ -4206,18 +3834,7 @@ it("RpcV2JsonRequestSimpleScalarProperties:Request", async () => {
 
     expect(r.body, `Body was undefined.`).toBeDefined();
     const utf8Encoder = client.config.utf8Encoder;
-    const bodyString = `{
-        \"byteValue\": 5,
-        \"doubleValue\": 1.889,
-        \"falseBooleanValue\": false,
-        \"floatValue\": 7.625,
-        \"integerValue\": 256,
-        \"longValue\": 9873,
-        \"shortValue\": 9898,
-        \"stringValue\": \"simple\",
-        \"trueBooleanValue\": true,
-        \"blobValue\": \"Zm9v\"
-    }`;
+    const bodyString = "{\n    \"byteValue\": 5,\n    \"doubleValue\": 1.889,\n    \"falseBooleanValue\": false,\n    \"floatValue\": 7.625,\n    \"integerValue\": 256,\n    \"longValue\": 9873,\n    \"shortValue\": 9898,\n    \"stringValue\": \"simple\",\n    \"trueBooleanValue\": true,\n    \"blobValue\": \"Zm9v\"\n}";
     const unequalParts: any = compareEquivalentJsonBodies(bodyString, r.body.toString());
     expect(unequalParts).toBeUndefined();
   }
@@ -4260,7 +3877,7 @@ it("RpcV2JsonRequestClientDoesntSerializeNullStructureValues:Request", async () 
 
     expect(r.body, `Body was undefined.`).toBeDefined();
     const utf8Encoder = client.config.utf8Encoder;
-    const bodyString = `{}`;
+    const bodyString = "{}";
     const unequalParts: any = compareEquivalentJsonBodies(bodyString, r.body.toString());
     expect(unequalParts).toBeUndefined();
   }
@@ -4304,10 +3921,7 @@ it("RpcV2JsonRequestSupportsNaNFloatInputs:Request", async () => {
 
     expect(r.body, `Body was undefined.`).toBeDefined();
     const utf8Encoder = client.config.utf8Encoder;
-    const bodyString = `{
-        \"doubleValue\": \"NaN\",
-        \"floatValue\": \"NaN\"
-    }`;
+    const bodyString = "{\n    \"doubleValue\": \"NaN\",\n    \"floatValue\": \"NaN\"\n}";
     const unequalParts: any = compareEquivalentJsonBodies(bodyString, r.body.toString());
     expect(unequalParts).toBeUndefined();
   }
@@ -4351,10 +3965,7 @@ it("RpcV2JsonRequestSupportsInfinityFloatInputs:Request", async () => {
 
     expect(r.body, `Body was undefined.`).toBeDefined();
     const utf8Encoder = client.config.utf8Encoder;
-    const bodyString = `{
-        \"doubleValue\": \"Infinity\",
-        \"floatValue\": \"Infinity\"
-    }`;
+    const bodyString = "{\n    \"doubleValue\": \"Infinity\",\n    \"floatValue\": \"Infinity\"\n}";
     const unequalParts: any = compareEquivalentJsonBodies(bodyString, r.body.toString());
     expect(unequalParts).toBeUndefined();
   }
@@ -4398,10 +4009,7 @@ it("RpcV2JsonRequestSupportsNegativeInfinityFloatInputs:Request", async () => {
 
     expect(r.body, `Body was undefined.`).toBeDefined();
     const utf8Encoder = client.config.utf8Encoder;
-    const bodyString = `{
-        \"doubleValue\": \"-Infinity\",
-        \"floatValue\": \"-Infinity\"
-    }`;
+    const bodyString = "{\n    \"doubleValue\": \"-Infinity\",\n    \"floatValue\": \"-Infinity\"\n}";
     const unequalParts: any = compareEquivalentJsonBodies(bodyString, r.body.toString());
     expect(unequalParts).toBeUndefined();
   }
@@ -4420,17 +4028,7 @@ it("RpcV2JsonResponseSimpleScalarProperties:Response", async () => {
         "smithy-protocol": "rpc-v2-json",
         "content-type": "application/json",
       },
-      `{
-          "trueBooleanValue": true,
-          "falseBooleanValue": false,
-          "byteValue": 5,
-          "doubleValue": 1.889,
-          "floatValue": 7.625,
-          "integerValue": 256,
-          "shortValue": 9898,
-          "stringValue": "simple",
-          "blobValue": "Zm9v"
-      }`
+      "{\n    \"trueBooleanValue\": true,\n    \"falseBooleanValue\": false,\n    \"byteValue\": 5,\n    \"doubleValue\": 1.889,\n    \"floatValue\": 7.625,\n    \"integerValue\": 256,\n    \"shortValue\": 9898,\n    \"stringValue\": \"simple\",\n    \"blobValue\": \"Zm9v\"\n}"
     ),
   });
 
@@ -4484,9 +4082,7 @@ it("RpcV2JsonResponseClientDoesntDeserializeNullStructureValues:Response", async
         "smithy-protocol": "rpc-v2-json",
         "content-type": "application/json",
       },
-      `{
-          "stringValue": null
-      }`
+      "{\n    \"stringValue\": null\n}"
     ),
   });
 
@@ -4516,10 +4112,7 @@ it("RpcV2JsonResponseSupportsNaNFloatOutputs:Response", async () => {
         "smithy-protocol": "rpc-v2-json",
         "content-type": "application/json",
       },
-      `{
-          "doubleValue": "NaN",
-          "floatValue": "NaN"
-      }`
+      "{\n    \"doubleValue\": \"NaN\",\n    \"floatValue\": \"NaN\"\n}"
     ),
   });
 
@@ -4566,10 +4159,7 @@ it("RpcV2JsonResponseSupportsInfinityFloatOutputs:Response", async () => {
         "smithy-protocol": "rpc-v2-json",
         "content-type": "application/json",
       },
-      `{
-          "doubleValue": "Infinity",
-          "floatValue": "Infinity"
-      }`
+      "{\n    \"doubleValue\": \"Infinity\",\n    \"floatValue\": \"Infinity\"\n}"
     ),
   });
 
@@ -4616,10 +4206,7 @@ it("RpcV2JsonResponseSupportsNegativeInfinityFloatOutputs:Response", async () =>
         "smithy-protocol": "rpc-v2-json",
         "content-type": "application/json",
       },
-      `{
-          "doubleValue": "-Infinity",
-          "floatValue": "-Infinity"
-      }`
+      "{\n    \"doubleValue\": \"-Infinity\",\n    \"floatValue\": \"-Infinity\"\n}"
     ),
   });
 
@@ -4668,23 +4255,7 @@ it("RpcV2JsonResponseExtraFieldsInTheBodyShouldBeSkippedByClients:Response", asy
         "smithy-protocol": "rpc-v2-json",
         "content-type": "application/json",
       },
-      `{
-          "byteValue": 5,
-          "doubleValue": 1.889,
-          "falseBooleanValue": false,
-          "floatValue": 7.625,
-          "extraObject": {
-              "normalString": "foo",
-              "withAnArray": [1, 2, 3]
-          },
-          "integerValue": 256,
-          "longValue": 9873,
-          "shortValue": 9898,
-          "stringValue": "simple",
-          "someOtherField": "this should be skipped",
-          "trueBooleanValue": true,
-          "blobValue": "Zm9v"
-      }`
+      "{\n    \"byteValue\": 5,\n    \"doubleValue\": 1.889,\n    \"falseBooleanValue\": false,\n    \"floatValue\": 7.625,\n    \"extraObject\": {\n        \"normalString\": \"foo\",\n        \"withAnArray\": [1, 2, 3]\n    },\n    \"integerValue\": 256,\n    \"longValue\": 9873,\n    \"shortValue\": 9898,\n    \"stringValue\": \"simple\",\n    \"someOtherField\": \"this should be skipped\",\n    \"trueBooleanValue\": true,\n    \"blobValue\": \"Zm9v\"\n}"
     ),
   });
 
@@ -4765,11 +4336,7 @@ it("RpcV2JsonRequestSparseMapsSerializeNullValues:Request", async () => {
 
     expect(r.body, `Body was undefined.`).toBeDefined();
     const utf8Encoder = client.config.utf8Encoder;
-    const bodyString = `{
-        \"sparseStringMap\": {
-            \"foo\": null
-        }
-    }`;
+    const bodyString = "{\n    \"sparseStringMap\": {\n        \"foo\": null\n    }\n}";
     const unequalParts: any = compareEquivalentJsonBodies(bodyString, r.body.toString());
     expect(unequalParts).toBeUndefined();
   }
@@ -4814,11 +4381,7 @@ it("RpcV2JsonRequestSparseListsSerializeNull:Request", async () => {
 
     expect(r.body, `Body was undefined.`).toBeDefined();
     const utf8Encoder = client.config.utf8Encoder;
-    const bodyString = `{
-        \"sparseStringList\": [
-            null
-        ]
-    }`;
+    const bodyString = "{\n    \"sparseStringList\": [\n        null\n    ]\n}";
     const unequalParts: any = compareEquivalentJsonBodies(bodyString, r.body.toString());
     expect(unequalParts).toBeUndefined();
   }
@@ -4837,11 +4400,7 @@ it("RpcV2JsonResponseSparseMapsDeserializeNullValues:Response", async () => {
         "smithy-protocol": "rpc-v2-json",
         "content-type": "application/json",
       },
-      `{
-          "sparseStringMap": {
-              "foo": null
-          }
-      }`
+      "{\n    \"sparseStringMap\": {\n        \"foo\": null\n    }\n}"
     ),
   });
 
@@ -4889,11 +4448,7 @@ it("RpcV2JsonResponseSparseListsDeserializeNull:Response", async () => {
         "smithy-protocol": "rpc-v2-json",
         "content-type": "application/json",
       },
-      `{
-          "sparseStringList": [
-              null
-          ]
-      }`
+      "{\n    \"sparseStringList\": [\n        null\n    ]\n}"
     ),
   });
 
@@ -4969,12 +4524,7 @@ it("RpcV2JsonRequestTimestampFormatIgnored:Request", async () => {
 
     expect(r.body, `Body was undefined.`).toBeDefined();
     const utf8Encoder = client.config.utf8Encoder;
-    const bodyString = `{
-        \"dateTime\": 946845296,
-        \"httpDate\": 946845296,
-        \"epochSeconds\": 946845296,
-        \"normal\": 946845296
-    }`;
+    const bodyString = "{\n    \"dateTime\": 946845296,\n    \"httpDate\": 946845296,\n    \"epochSeconds\": 946845296,\n    \"normal\": 946845296\n}";
     const unequalParts: any = compareEquivalentJsonBodies(bodyString, r.body.toString());
     expect(unequalParts).toBeUndefined();
   }
@@ -4994,12 +4544,7 @@ it("RpcV2JsonResponseTimestampFormatIgnored:Response", async () => {
         "smithy-protocol": "rpc-v2-json",
         "content-type": "application/json",
       },
-      `{
-          "dateTime": 946845296,
-          "httpDate": 946845296,
-          "epochSeconds": 946845296,
-          "normal": 946845296
-      }`
+      "{\n    \"dateTime\": 946845296,\n    \"httpDate\": 946845296,\n    \"epochSeconds\": 946845296,\n    \"normal\": 946845296\n}"
     ),
   });
 
