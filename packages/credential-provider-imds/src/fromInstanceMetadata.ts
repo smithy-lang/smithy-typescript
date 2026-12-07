@@ -19,12 +19,24 @@ const X_AWS_EC2_METADATA_TOKEN = "x-aws-ec2-metadata-token";
 
 /**
  * Creates a credential provider that will source credentials from the EC2
- * Instance Metadata Service
+ * Instance Metadata Service. It extends the expiration of expired credentials, and
+ * returns the last credentials if a fetch fails, so callers using it directly keep
+ * static stability during an IMDS outage.
  *
  * @internal
  */
 export const fromInstanceMetadata = (init: RemoteProviderInit = {}): Provider<InstanceMetadataCredentials> =>
   staticStabilityProvider(getInstanceMetadataProvider(init), { logger: init.logger });
+
+/**
+ * Fetches credentials from the EC2 Instance Metadata Service without the expiration extension that
+ * `fromInstanceMetadata` adds. A failed fetch throws, and expired credentials are returned as they are.
+ * For the AWS SDK's credential refresh lifecycle, which provides static stability itself.
+ *
+ * @internal
+ */
+export const fromInstanceMetadataSource = (init: RemoteProviderInit = {}): Provider<InstanceMetadataCredentials> =>
+  getInstanceMetadataProvider(init);
 
 /**
  * @internal

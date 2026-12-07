@@ -1,5 +1,52 @@
 # Change Log
 
+## 3.42.0
+
+### Minor Changes
+
+- 9c7c01b: Retry errors whose signing credentials were invalidated, marked by `$metadata.credentialsInvalidated`.
+
+### Patch Changes
+
+- fdf3ab7: Reject NaN and out-of-range positive values when converting numbers to event-stream Int64 values.
+- f7a00ae: Emit only `Uint8Array` chunks from the browser `getAwsChunkedEncodingStream`, so `fetch` accepts the aws-chunked `ReadableStream` request body (fixes `TypeError: ReadableStream used as a Request or Response body must produce Uint8Array values`). The trailing checksum is now computed from the streamed bytes, and empty source chunks no longer terminate the body early.
+- e51e936: Preserve equals signs inside query parameter values when parsing query strings and URLs.
+- Updated dependencies [9c7c01b]
+  - @smithy/types@4.21.0
+
+## 3.41.1
+
+### Patch Changes
+
+- 07b8ae0: Keep `AbortSignal.reason` on errors thrown when an operation is aborted, as before the retry abort change.
+
+## 3.41.0
+
+### Minor Changes
+
+- ab3d7ee: Cache HTTP member binding information on structure schemas to improve serialization and deserialization performance.
+
+### Patch Changes
+
+- c364c48: Escape backslashes in quoted header list values and strip the escapes when parsing them.
+
+## 3.40.0
+
+### Minor Changes
+
+- 8d835c3: Enable the 2026 standard retry behavior unconditionally. The `SMITHY_NEW_RETRIES_2026` environment variable is no longer read. Standard and adaptive modes now default to a 50 ms base delay for non-throttling errors and a 1 s base delay for throttling errors, retry quota costs of 14 (non-throttling) and 5 (throttling), and apply backoff to long-polling operations when the retry quota is exhausted.
+
+## 3.39.0
+
+### Minor Changes
+
+- d5e8c96: Return `AbortError` immediately when an operation is aborted during retry-token acquisition, backoff, or custom retry-token delays.
+
+### Patch Changes
+
+- Updated dependencies [d5e8c96]
+  - @smithy/types@4.20.0
+
 ## 3.38.1
 
 ### Patch Changes
