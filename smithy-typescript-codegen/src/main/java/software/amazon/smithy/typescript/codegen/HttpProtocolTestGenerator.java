@@ -1079,8 +1079,7 @@ public final class HttpProtocolTestGenerator implements Runnable {
             }
         }
 
-        // Handle escaping strings with quotes inside them.
-        writer.write("const bodyString = `$L`;", body.replace("\"", "\\\""));
+        writer.write("const bodyString = $S;", body);
         writer.write("const unequalParts: any = $L;", comparatorInvoke);
         writer.write("expect(unequalParts).toBeUndefined();");
     }
@@ -1324,7 +1323,7 @@ public final class HttpProtocolTestGenerator implements Runnable {
             );
 
             if (body != null) {
-                writer.write("const bodyBuffer = Buffer.from(`$L`);", body);
+                writer.write("const bodyBuffer = Buffer.from($S);", body);
             }
 
             writer.write(
@@ -1574,7 +1573,7 @@ public final class HttpProtocolTestGenerator implements Runnable {
                     });
                 }
                 if (body != null) {
-                    writer.write("`$L`,", body);
+                    writer.write("$S,", body);
                 }
                 writer.unwrite(",\n").write("");
             });
