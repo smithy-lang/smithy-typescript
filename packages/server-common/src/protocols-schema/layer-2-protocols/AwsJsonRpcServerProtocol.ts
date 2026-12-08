@@ -88,24 +88,20 @@ export class AwsJsonRpcServerProtocol extends RpcServerProtocol {
   }
 
   public override claim(request: IHttpRequest, logger?: Logger): boolean {
-    const logPrefix = `@smithy/server-common::AwsJsonRpcServerProtocol`;
     if (request.method.toUpperCase() !== "POST") {
       return false;
     }
 
     const contentType = this.getHeaderValue(request, "content-type");
     if (contentType !== undefined && contentType !== this.getDefaultContentType()) {
-      logger?.debug?.(`${logPrefix}: content-type did not match ${this.getShapeId()}.`);
       return false;
     }
 
     const target = this.getHeaderValue(request, "x-amz-target");
     if (!target) {
-      logger?.debug?.(`${logPrefix}: X-Amz-Target header not found.`);
       return false;
     }
 
-    logger?.debug?.(`${logPrefix}: protocol claimed.`);
     return true;
   }
 
@@ -129,7 +125,9 @@ export class AwsJsonRpcServerProtocol extends RpcServerProtocol {
 
     const requestedOperation = target.slice(separator + 1);
     const operationName = hasOwn(operationSchemas, requestedOperation) ? requestedOperation : undefined;
-    logger?.debug?.(`${logPrefix}: routed ${operationName ? `operation ${operationName}` : "an unknown operation"}.`);
+    if (!operationName) {
+      logger?.debug?.(`${logPrefix}: routed an unknown operation.`);
+    }
     return operationName;
   }
 

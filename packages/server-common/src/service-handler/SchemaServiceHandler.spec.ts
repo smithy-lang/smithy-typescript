@@ -1,10 +1,14 @@
+import { NoOpLogger } from "@smithy/core/client";
 import { HttpRequest, HttpResponse } from "@smithy/core/protocols";
-import type { MetricsRecorder, RequestOutcome, StaticOperationSchema } from "@smithy/types";
+import type { Logger, MetricsRecorder, RequestOutcome, StaticOperationSchema } from "@smithy/types";
 import { describe, expect, it, vi } from "vitest";
 
 import type { Caller, RequestIdentity } from "../identity";
 import type { RequestCompletionHook, SchemaServerInterceptor } from "../interceptors/schema-types";
+import { AwsJsonRpcServerProtocol } from "../protocols-schema/layer-2-protocols/AwsJsonRpcServerProtocol";
+import { AwsRestJsonServerProtocol } from "../protocols-schema/layer-2-protocols/AwsRestJsonServerProtocol";
 import { SmithyRpcV2CborServerProtocol } from "../protocols-schema/layer-2-protocols/SmithyRpcV2CborServerProtocol";
+import { SmithyRpcV2JsonServerProtocol } from "../protocols-schema/layer-2-protocols/SmithyRpcV2JsonServerProtocol";
 import { SerializationException, ServiceException } from "../validation/errors";
 import { SchemaServiceHandler } from "./SchemaServiceHandler";
 import type { ServerOperationContext, ServerRequest } from "./types";
@@ -99,6 +103,15 @@ function countValue(recorder: TestRecorder, name: string): number | undefined {
   )?.value;
 }
 
+function makeLogger(): Logger {
+  return {
+    debug: vi.fn(),
+    info: vi.fn(),
+    warn: vi.fn(),
+    error: vi.fn(),
+  };
+}
+
 describe("SchemaServiceHandler", () => {
   describe("construction", () => {
     it("requires a protocol", () => {
@@ -166,9 +179,11 @@ describe("SchemaServiceHandler", () => {
     let captured: ServerOperationContext<TestIdentity, "native"> | undefined;
     const operationDefinition = makeOperationSchema("TestOperation");
     const recorder = new TestRecorder();
+    const logger = makeLogger();
     const handler = makeHandler({
       operationSchemas: [operationDefinition],
       metricsRecorderFactory: { create: () => recorder },
+      logger,
       handlers: {
         TestOperation: async (_input, context) => {
           captured = context;
@@ -183,7 +198,502 @@ describe("SchemaServiceHandler", () => {
     expect(captured?.operationDefinition).toBe(operationDefinition);
     expect(captured?.request.request.method).toBe("POST");
     expect(captured?.identity).toEqual({});
+    expect(captured?.logger).toBe(logger);
     expect(captured?.metricsRecorder).toBe(recorder);
+  });
+
+  describe("logging", () => {
+    it("uses the configured logger for protocol claiming and operation routing", async () => {
+      const logger = makeLogger();
+      const protocol = new SmithyRpcV2CborServerProtocol({ defaultNamespace: "test.ns" });
+      const claim = vi.spyOn(protocol, "claim");
+      const route = vi.spyOn(protocol, "route");
+      const operationSchema = makeOperationSchema("TestOperation");
+      const serverRequest = makeServerRequest();
+      const handler = makeHandler({
+        protocols: [protocol],
+        operationSchemas: [operationSchema],
+        logger,
+      });
+
+      const response = await handler.handle(serverRequest);
+
+      expect(response.statusCode).toBe(200);
+      expect(claim).toHaveBeenCalledWith(serverRequest.request, logger);
+      expect(route).toHaveBeenCalledWith(serverRequest.request, { TestOperation: operationSchema }, logger);
+      for (const method of Object.values(logger)) {
+        expect(method).not.toHaveBeenCalled();
+      }
+    });
+
+    it.each([
+      { name: "Smithy RPC v2 CBOR", request: makeHttpRequest() },
+      {
+        name: "Smithy RPC v2 JSON",
+        request: new HttpRequest({
+          method: "POST",
+          path: "/service/TestService/operation/TestOperation",
+          headers: { "content-type": "application/json", "smithy-protocol": "rpc-v2-json" },
+          body: "{}",
+        }),
+      },
+      ...[false, true].map((isVersion1_1) => ({
+        name: `AWS JSON ${isVersion1_1 ? "1.1" : "1.0"}`,
+        request: new HttpRequest({
+          method: "POST",
+          path: "/",
+          headers: {
+            "content-type": `application/x-amz-json-${isVersion1_1 ? "1.1" : "1.0"}`,
+            "x-amz-target": "TestService.TestOperation",
+          },
+          body: "{}",
+        }),
+      })),
+      {
+        name: "AWS REST JSON",
+        request: new HttpRequest({
+          method: "POST",
+          path: "/test",
+          headers: { "content-type": "application/json" },
+          body: "{}",
+        }),
+      },
+    ])("emits no framework logs for successful $name requests", async ({ request }) => {
+      const logger = { ...makeLogger(), trace: vi.fn() };
+      const schema = makeOperationSchema("TestOperation");
+      schema[3] = { http: ["POST", "/test", 200] };
+      const handler = makeHandler({
+        logger,
+        protocols: [
+          new AwsRestJsonServerProtocol({ defaultNamespace: "test.ns" }),
+          new AwsJsonRpcServerProtocol({ defaultNamespace: "test.ns", isVersion1_1: true }),
+          new SmithyRpcV2JsonServerProtocol({ defaultNamespace: "test.ns", serviceName: "TestService" }),
+          new AwsJsonRpcServerProtocol({ defaultNamespace: "test.ns" }),
+          new SmithyRpcV2CborServerProtocol({ defaultNamespace: "test.ns" }),
+        ],
+        operationSchemas: [schema],
+      });
+
+      const response = await handler.handle(makeServerRequest(request));
+
+      expect(response.statusCode).toBe(200);
+      for (const method of Object.values(logger)) {
+        expect(method).not.toHaveBeenCalled();
+      }
+    });
+
+    it("provides a no-op logger when the service has no configured logger", async () => {
+      const loggers: Array<Logger | undefined> = [];
+      const handler = makeHandler({
+        interceptors: [
+          {
+            readBeforeExecution({ logger }) {
+              loggers.push(logger);
+            },
+            readAfterExecution({ logger }) {
+              loggers.push(logger);
+            },
+          },
+        ],
+        handlers: {
+          TestOperation: async (_input, { logger }) => {
+            loggers.push(logger);
+            logger?.trace?.("trace");
+            logger?.debug("debug");
+            logger?.info("info");
+            logger?.warn("warn");
+            logger?.error("error");
+            return {};
+          },
+        },
+      });
+
+      const response = await handler.handle(makeServerRequest());
+
+      expect(response.statusCode).toBe(200);
+      expect(loggers).toHaveLength(3);
+      expect(loggers[0]).toBeInstanceOf(NoOpLogger);
+      for (const logger of loggers) {
+        expect(logger).toBe(loggers[0]);
+      }
+    });
+
+    it.each([
+      { phase: "authentication", statusCode: 401, errorName: "UnauthenticatedException" },
+      { phase: "routing", statusCode: 404, errorName: "UnknownOperationException" },
+      { phase: "invocation", statusCode: 500, errorName: "Error" },
+    ])("provides the logger to completion hooks after $phase errors", async ({ phase, statusCode, errorName }) => {
+      const logger = makeLogger();
+      const completed = vi.fn();
+      const failed = vi.fn();
+      const handler = makeHandler({
+        logger,
+        authSchemes: phase === "authentication" ? [{ name: "declined", authenticate: async () => undefined }] : [],
+        handlers: {
+          TestOperation: async () => {
+            throw new Error("Operation failed");
+          },
+        },
+        interceptors: [
+          {
+            modifyBeforeCompletion(hook) {
+              completed(hook.logger);
+              return hook.response;
+            },
+            readAfterExecution(hook) {
+              failed(hook.logger, hook.error);
+            },
+          },
+        ],
+      });
+
+      const request = makeHttpRequest(phase === "routing" ? "UnknownOperation" : "TestOperation");
+      const response = await handler.handle(makeServerRequest(request));
+
+      expect(response.statusCode).toBe(statusCode);
+      expect(completed).toHaveBeenCalledWith(logger);
+      expect(failed).toHaveBeenCalledWith(logger, expect.objectContaining({ name: errorName }));
+      expect(logger.error).toHaveBeenCalledTimes(1);
+      expect(logger.error).toHaveBeenCalledWith(expect.any(String), {
+        operation: phase === "invocation" ? "TestOperation" : undefined,
+        error: expect.objectContaining({ name: errorName }),
+      });
+    });
+
+    it.each(["deserialization", "validation", "serialization", "completion"])(
+      "logs exceptions from %s",
+      async (phase) => {
+        const logger = makeLogger();
+        const protocol = new SmithyRpcV2CborServerProtocol({ defaultNamespace: "test.ns" });
+        const exception = new Error("Pipeline failed");
+        const schema = makeOperationSchema("TestOperation");
+        if (phase === "validation") {
+          schema[4] = [3, "test.ns", "RequiredInput", 0, ["value"], [0], 1];
+          vi.spyOn(protocol, "deserializeRequest").mockResolvedValue({});
+        } else if (phase === "deserialization") {
+          vi.spyOn(protocol, "deserializeRequest").mockRejectedValue(exception);
+        } else if (phase === "serialization") {
+          vi.spyOn(protocol, "serializeResponse").mockRejectedValueOnce(exception);
+        }
+        const handler = makeHandler({
+          logger,
+          protocols: [protocol],
+          operationSchemas: [schema],
+          interceptors:
+            phase === "completion"
+              ? [
+                  {
+                    modifyBeforeCompletion() {
+                      throw exception;
+                    },
+                  },
+                ]
+              : [],
+        });
+
+        const response = await handler.handle(makeServerRequest());
+
+        expect(response.statusCode).toBe(phase === "validation" ? 400 : 500);
+        expect(logger.error).toHaveBeenCalledTimes(1);
+        expect(logger.error).toHaveBeenCalledWith(expect.any(String), {
+          operation: "TestOperation",
+          error: phase === "validation" ? expect.objectContaining({ name: "ValidationException" }) : exception,
+        });
+        expect(logger.debug).not.toHaveBeenCalled();
+        expect(logger.info).not.toHaveBeenCalled();
+        expect(logger.warn).not.toHaveBeenCalled();
+      }
+    );
+
+    it.each(["claim", "serde setup", "metrics setup"])(
+      "logs and preserves exceptions from %s before pipeline execution",
+      async (phase) => {
+        const logger = makeLogger();
+        const protocol = new SmithyRpcV2CborServerProtocol({ defaultNamespace: "test.ns" });
+        const exception = new Error("Setup failed");
+        const fail = () => {
+          throw exception;
+        };
+        if (phase === "claim") {
+          vi.spyOn(protocol, "claim").mockImplementation(fail);
+        } else if (phase === "serde setup") {
+          vi.spyOn(protocol, "setSerdeContext").mockImplementation(fail);
+        }
+        const handler = makeHandler({
+          logger,
+          protocols: [protocol],
+          metricsRecorderFactory: phase === "metrics setup" ? { create: fail } : undefined,
+        });
+
+        await expect(handler.handle(makeServerRequest())).rejects.toBe(exception);
+
+        expect(logger.error).toHaveBeenCalledTimes(1);
+        expect(logger.error).toHaveBeenCalledWith(expect.any(String), {
+          operation: undefined,
+          error: exception,
+        });
+      }
+    );
+
+    it("logs the original exception before onError replaces it", async () => {
+      const logger = makeLogger();
+      const original = new Error("Operation failed");
+      const replacement = new ServiceException({ name: "ReplacementError", $fault: "client" });
+      const onError = vi.fn(() => replacement);
+      const handler = makeHandler({
+        logger,
+        onError,
+        handlers: {
+          TestOperation: async () => {
+            throw original;
+          },
+        },
+      });
+
+      const response = await handler.handle(makeServerRequest());
+
+      expect(response.statusCode).toBe(400);
+      expect(onError).toHaveBeenCalledWith("TestOperation", original);
+      expect(logger.error).toHaveBeenCalledExactlyOnceWith(expect.any(String), {
+        operation: "TestOperation",
+        error: original,
+      });
+      expect(vi.mocked(logger.error).mock.invocationCallOrder[0]).toBeLessThan(onError.mock.invocationCallOrder[0]);
+    });
+
+    it.each(["onError", "error serialization"])(
+      "logs exceptions from %s without losing the original exception",
+      async (phase) => {
+        const logger = makeLogger();
+        const original = new Error("Operation failed");
+        const secondary = new Error("Error handling failed");
+        const protocol = new SmithyRpcV2CborServerProtocol({ defaultNamespace: "test.ns" });
+        if (phase === "error serialization") {
+          vi.spyOn(protocol, "serializeResponse").mockRejectedValue(secondary);
+        }
+        const handler = makeHandler({
+          logger,
+          protocols: [protocol],
+          onError:
+            phase === "onError"
+              ? () => {
+                  throw secondary;
+                }
+              : undefined,
+          handlers: {
+            TestOperation: async () => {
+              throw original;
+            },
+          },
+        });
+
+        await expect(handler.handle(makeServerRequest())).rejects.toBe(secondary);
+
+        expect(logger.error).toHaveBeenCalledTimes(2);
+        expect(logger.error).toHaveBeenNthCalledWith(1, expect.any(String), {
+          operation: "TestOperation",
+          error: original,
+        });
+        expect(logger.error).toHaveBeenNthCalledWith(2, expect.any(String), {
+          operation: "TestOperation",
+          error: secondary,
+        });
+      }
+    );
+
+    it("logs an exception once when error handling throws the same exception", async () => {
+      const logger = makeLogger();
+      const exception = new Error("Operation failed");
+      const handler = makeHandler({
+        logger,
+        onError: () => {
+          throw exception;
+        },
+        handlers: {
+          TestOperation: async () => {
+            throw exception;
+          },
+        },
+      });
+
+      await expect(handler.handle(makeServerRequest())).rejects.toBe(exception);
+
+      expect(logger.error).toHaveBeenCalledExactlyOnceWith(expect.any(String), {
+        operation: "TestOperation",
+        error: exception,
+      });
+    });
+
+    it("preserves the error response when the logger throws", async () => {
+      const exception = new Error("Operation failed");
+      const logger = makeLogger();
+      vi.mocked(logger.error).mockImplementation(() => {
+        throw new Error("Logger failed");
+      });
+      const handler = makeHandler({
+        logger,
+        handlers: {
+          TestOperation: async () => {
+            throw exception;
+          },
+        },
+      });
+
+      const response = await handler.handle(makeServerRequest());
+
+      expect(response.statusCode).toBe(500);
+      expect(logger.error).toHaveBeenCalledExactlyOnceWith(expect.any(String), {
+        operation: "TestOperation",
+        error: exception,
+      });
+    });
+
+    it.each([false, true])("warns once for an unclaimed request (warning failure: %s)", async (warningFails) => {
+      const logger = makeLogger();
+      if (warningFails) {
+        vi.mocked(logger.warn).mockImplementation(() => {
+          throw new Error("Logger failed");
+        });
+      }
+      const handler = makeHandler({ logger });
+      const request = makeHttpRequest("private-operation");
+      request.headers = { authorization: "private-token" };
+      request.path = "/private-path";
+      request.body = "private-body";
+      request.query = { privateQuery: "private-query" };
+
+      const response = await handler.handle(makeServerRequest(request));
+
+      expect(response.statusCode).toBe(400);
+      expect(response.body).toBe("Malformed request");
+      expect(logger.warn).toHaveBeenCalledExactlyOnceWith(
+        "@smithy/server-common::SchemaServiceHandler: no protocol accepted the request."
+      );
+      expect(logger.error).not.toHaveBeenCalled();
+      expect(JSON.stringify(vi.mocked(logger.warn).mock.calls)).not.toContain("private-");
+    });
+
+    it("logs unknown operations without logging request content", async () => {
+      const logger = makeLogger();
+      const protocol = new SmithyRpcV2CborServerProtocol({ defaultNamespace: "test.ns" });
+      const getShapeId = vi.spyOn(protocol, "getShapeId");
+      const handler = makeHandler({ logger, protocols: [protocol] });
+      expect(getShapeId).toHaveBeenCalledTimes(1);
+      getShapeId.mockImplementation(() => {
+        throw new Error("Do not call protocol methods while logging");
+      });
+      const request = makeHttpRequest("private-operation");
+      request.headers.authorization = "private-token";
+      request.query = { privateQuery: "private-query" };
+      request.body = "private-body";
+
+      const response = await handler.handle(makeServerRequest(request));
+
+      expect(response.statusCode).toBe(404);
+      expect(logger.error).toHaveBeenCalledExactlyOnceWith(expect.any(String), {
+        operation: undefined,
+        error: expect.objectContaining({ name: "UnknownOperationException" }),
+      });
+      expect(logger.warn).not.toHaveBeenCalled();
+      expect(getShapeId).toHaveBeenCalledTimes(1);
+      expect(JSON.stringify(vi.mocked(logger.error).mock.calls)).not.toContain("private-");
+      expect(JSON.stringify(vi.mocked(logger.debug).mock.calls)).not.toContain("private-");
+    });
+
+    it.each(["begin", "addTime", "setProperty", "recordRequestOutcome", "addCount", "end"] as const)(
+      "warns once when metrics %s fails and preserves the response",
+      async (method) => {
+        const logger = makeLogger();
+        const recorder = new TestRecorder();
+        const exception = new Error("Metrics failed");
+        const fail = vi.spyOn(recorder, method).mockImplementation(() => {
+          throw exception;
+        });
+        const end = method === "end" ? fail : vi.spyOn(recorder, "end");
+        const handler = makeHandler({ logger, metricsRecorderFactory: { create: () => recorder } });
+
+        const response = await handler.handle(makeServerRequest());
+
+        expect(response.statusCode).toBe(200);
+        expect(fail).toHaveBeenCalled();
+        expect(end).toHaveBeenCalledTimes(1);
+        expect(logger.warn).toHaveBeenCalledExactlyOnceWith(
+          "@smithy/server-common::SchemaServiceHandler: metrics recording failed.",
+          {
+            operation: method === "begin" ? undefined : "TestOperation",
+            error: exception,
+          }
+        );
+        expect(logger.error).not.toHaveBeenCalled();
+      }
+    );
+
+    it("limits metrics warnings to one per request across repeated and concurrent failures", async () => {
+      const logger = makeLogger();
+      const create = () => {
+        const recorder = new TestRecorder();
+        for (const method of ["begin", "addTime", "setProperty", "recordRequestOutcome", "addCount", "end"] as const) {
+          vi.spyOn(recorder, method).mockImplementation(() => {
+            throw new Error(`Metrics ${method} failed`);
+          });
+        }
+        return recorder;
+      };
+      const handler = makeHandler({ logger, metricsRecorderFactory: { create } });
+
+      const responses = await Promise.all([handler.handle(makeServerRequest()), handler.handle(makeServerRequest())]);
+
+      expect(responses.map((response) => response.statusCode)).toEqual([200, 200]);
+      expect(logger.warn).toHaveBeenCalledTimes(2);
+      expect(logger.error).not.toHaveBeenCalled();
+    });
+
+    it.each([false, true])(
+      "preserves the response when metrics and warning logging fail (operation failure: %s)",
+      async (operationFails) => {
+        const logger = makeLogger();
+        const metricsError = new Error("Metrics failed");
+        const operationError = new Error("Operation failed");
+        const recorder = new TestRecorder();
+        vi.spyOn(recorder, "addTime").mockImplementation(() => {
+          throw metricsError;
+        });
+        vi.mocked(logger.warn).mockImplementation(() => {
+          throw new Error("Logger failed");
+        });
+        const end = vi.spyOn(recorder, "end");
+        const onError = vi.fn();
+        const handler = makeHandler({
+          logger,
+          onError,
+          metricsRecorderFactory: { create: () => recorder },
+          handlers: {
+            TestOperation: async () => {
+              if (operationFails) {
+                throw operationError;
+              }
+              return {};
+            },
+          },
+        });
+
+        const response = await handler.handle(makeServerRequest());
+
+        expect(response.statusCode).toBe(operationFails ? 500 : 200);
+        expect(logger.warn).toHaveBeenCalledTimes(1);
+        expect(end).toHaveBeenCalledTimes(1);
+        if (operationFails) {
+          expect(onError).toHaveBeenCalledExactlyOnceWith("TestOperation", operationError);
+          expect(logger.error).toHaveBeenCalledExactlyOnceWith(expect.any(String), {
+            operation: "TestOperation",
+            error: operationError,
+          });
+        } else {
+          expect(onError).not.toHaveBeenCalled();
+          expect(logger.error).not.toHaveBeenCalled();
+        }
+      }
+    );
   });
 
   it("snapshots user attributes once and exposes the same view everywhere", async () => {
@@ -461,49 +971,64 @@ describe("SchemaServiceHandler", () => {
 
   it("runs every traditional interceptor point in newest-registration-first order", async () => {
     const calls: string[] = [];
+    const logger = makeLogger();
+    const loggers: Array<Logger | undefined> = [];
     const makeInterceptor = (name: string): SchemaServerInterceptor<TestIdentity, "native"> => ({
-      readBeforeExecution() {
+      readBeforeExecution(hook) {
+        loggers.push(hook.logger);
         calls.push(`${name}:readBeforeExecution`);
       },
-      readAfterAuthentication() {
+      readAfterAuthentication(hook) {
+        loggers.push(hook.logger);
         calls.push(`${name}:readAfterAuthentication`);
       },
       modifyBeforeDeserialization(hook) {
+        loggers.push(hook.logger);
         calls.push(`${name}:modifyBeforeDeserialization`);
         return hook.request as HttpRequest;
       },
-      readAfterDeserialization() {
+      readAfterDeserialization(hook) {
+        loggers.push(hook.logger);
         calls.push(`${name}:readAfterDeserialization`);
       },
       modifyBeforeValidation(hook) {
+        loggers.push(hook.logger);
         calls.push(`${name}:modifyBeforeValidation`);
         return hook.input;
       },
-      readAfterValidation() {
+      readAfterValidation(hook) {
+        loggers.push(hook.logger);
         calls.push(`${name}:readAfterValidation`);
       },
-      readBeforeInvocation() {
+      readBeforeInvocation(hook) {
+        loggers.push(hook.logger);
         calls.push(`${name}:readBeforeInvocation`);
       },
-      readAfterInvocation() {
+      readAfterInvocation(hook) {
+        loggers.push(hook.logger);
         calls.push(`${name}:readAfterInvocation`);
       },
       modifyBeforeSerialization(hook) {
+        loggers.push(hook.logger);
         calls.push(`${name}:modifyBeforeSerialization`);
         return hook.output;
       },
-      readAfterSerialization() {
+      readAfterSerialization(hook) {
+        loggers.push(hook.logger);
         calls.push(`${name}:readAfterSerialization`);
       },
       modifyBeforeCompletion(hook) {
+        loggers.push(hook.logger);
         calls.push(`${name}:modifyBeforeCompletion`);
         return hook.response;
       },
-      readAfterExecution() {
+      readAfterExecution(hook) {
+        loggers.push(hook.logger);
         calls.push(`${name}:readAfterExecution`);
       },
     });
     const handler = makeHandler({
+      logger,
       authSchemes: [
         {
           name: "auth",
@@ -531,12 +1056,18 @@ describe("SchemaServiceHandler", () => {
         "readAfterExecution",
       ].flatMap((hook) => [`second:${hook}`, `first:${hook}`])
     );
+    expect(loggers).toHaveLength(24);
+    for (const hookLogger of loggers) {
+      expect(hookLogger).toBe(logger);
+    }
   });
 
   it("creates and finalizes one recorder with traditional metric names", async () => {
     const recorder = new TestRecorder();
     const create = vi.fn(() => recorder);
+    const logger = makeLogger();
     const handler = makeHandler({
+      logger,
       metricsRecorderFactory: { create },
     });
 
@@ -562,6 +1093,9 @@ describe("SchemaServiceHandler", () => {
     expect(countValue(recorder, "Fault")).toBe(0);
     expect(countValue(recorder, "Failure")).toBe(0);
     expect(recorder.events.at(-1)).toEqual({ type: "end" });
+    for (const method of Object.values(logger)) {
+      expect(method).not.toHaveBeenCalled();
+    }
   });
 
   it("classifies modeled, framework, and unhandled errors like the traditional pipeline", async () => {
@@ -638,11 +1172,14 @@ describe("SchemaServiceHandler", () => {
   });
 
   it("does not let readAfterExecution failures replace the response", async () => {
+    const logger = makeLogger();
+    const exception = new Error("Completion hook failed");
     const handler = makeHandler({
+      logger,
       interceptors: [
         {
           readAfterExecution() {
-            throw new Error("ignored");
+            throw exception;
           },
         },
       ],
@@ -651,5 +1188,9 @@ describe("SchemaServiceHandler", () => {
     const response = await handler.handle(makeServerRequest());
 
     expect(response.statusCode).toBe(200);
+    expect(logger.error).toHaveBeenCalledExactlyOnceWith(expect.any(String), {
+      operation: "TestOperation",
+      error: exception,
+    });
   });
 });

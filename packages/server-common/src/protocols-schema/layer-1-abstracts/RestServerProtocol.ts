@@ -30,11 +30,9 @@ export abstract class RestServerProtocol extends HttpServerProtocol {
       this.getHeaderValue(request, "x-amz-target") !== undefined ||
       this.getHeaderValue(request, "x-amzn-target") !== undefined;
     if (hasRpcSignal) {
-      logger?.debug?.(`@smithy/server-common::${this.constructor.name}: explicit RPC signal found.`);
       return false;
     }
 
-    logger?.debug?.(`@smithy/server-common::${this.constructor.name}: protocol claimed as HTTP binding fallback.`);
     return true;
   }
 
@@ -80,7 +78,6 @@ export abstract class RestServerProtocol extends HttpServerProtocol {
       return undefined;
     }
 
-    logger?.debug?.(`${logPrefix}: routed operation ${match.operationName}.`);
     return match.operationName;
   }
 

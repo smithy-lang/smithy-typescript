@@ -4,7 +4,7 @@
  */
 
 import type { HttpRequest } from "@smithy/core/protocols";
-import type { MetricsRecorder, StaticOperationSchema } from "@smithy/types";
+import type { Logger, MetricsRecorder, StaticOperationSchema } from "@smithy/types";
 
 import type { RequestIdentity } from "../identity";
 
@@ -61,6 +61,10 @@ export interface ServerOperationContext<Identity extends RequestIdentity = Reque
   readonly operation: string;
   readonly operationDefinition: Readonly<OperationDefinition>;
   readonly identity: Readonly<Identity>;
+  /**
+   * The optional service logger. Defaults to a logger that discards messages.
+   */
+  readonly logger?: Logger;
   readonly metricsRecorder?: MetricsRecorder<MetricsNative>;
   readonly userAttributes: ReadonlyUserAttributes;
 }
