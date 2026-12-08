@@ -125,7 +125,6 @@ export class SmithyRpcV2JsonServerProtocol extends RpcServerProtocol {
   public override claim(request: IHttpRequest, logger?: Logger): boolean {
     const logPrefix = `@smithy/server-common::SmithyRpcV2JsonServerProtocol`;
     if (this.getHeaderValue(request, "smithy-protocol") !== "rpc-v2-json") {
-      logger?.debug?.(`${logPrefix}: smithy-protocol header not matched.`);
       return false;
     }
 
@@ -145,11 +144,9 @@ export class SmithyRpcV2JsonServerProtocol extends RpcServerProtocol {
     // When the modeled service name is known, the {serviceName} segment MUST
     // identify this service.
     if (!this.serviceNameMatches(route.service)) {
-      logger?.debug?.(`${logPrefix}: request service name did not match.`);
       return false;
     }
 
-    logger?.debug?.(`${logPrefix}: protocol claimed.`);
     return true;
   }
 
@@ -177,7 +174,9 @@ export class SmithyRpcV2JsonServerProtocol extends RpcServerProtocol {
     }
 
     const operationName = hasOwn(operationSchemas, requestedOperation) ? requestedOperation : undefined;
-    logger?.debug?.(`${logPrefix}: routed ${operationName ? `operation ${operationName}` : "an unknown operation"}.`);
+    if (!operationName) {
+      logger?.debug?.(`${logPrefix}: routed an unknown operation.`);
+    }
     return operationName;
   }
 

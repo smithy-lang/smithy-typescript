@@ -4,7 +4,7 @@
  */
 
 import type { HttpRequest, HttpResponse } from "@smithy/core/protocols";
-import type { MetricsRecorder } from "@smithy/types";
+import type { Logger, MetricsRecorder } from "@smithy/types";
 
 import type { IdentityCaller, RequestIdentity } from "../identity";
 import type { ReadonlyUserAttributes } from "../service-handler/types";
@@ -17,6 +17,10 @@ import type { ReadonlyUserAttributes } from "../service-handler/types";
 export interface RequestStartHook<Identity extends RequestIdentity = RequestIdentity, MetricsNative = unknown> {
   readonly request: Readonly<HttpRequest>;
   readonly identity: Readonly<Identity>;
+  /**
+   * The optional service logger. Defaults to a logger that discards messages.
+   */
+  readonly logger?: Logger;
   readonly metricsRecorder?: MetricsRecorder<MetricsNative>;
   readonly userAttributes: ReadonlyUserAttributes;
 }

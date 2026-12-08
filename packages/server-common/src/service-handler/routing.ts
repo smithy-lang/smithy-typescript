@@ -35,7 +35,6 @@ export function createCombinedRouter(
   configuredProtocols: readonly ServerProtocol<HttpRequest, HttpResponse>[]
 ): RouterFunction {
   return function combinedRouter(request: HttpRequest, logger?: Logger): RouteResult | undefined {
-    logger?.debug?.(`@smithy/server-common::combinedRouter: received ${request.method} ${request.path}`);
     for (const protocol of configuredProtocols) {
       if (protocol.claim(request, logger)) {
         return { protocol };
