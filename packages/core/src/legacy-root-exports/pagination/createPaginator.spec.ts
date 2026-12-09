@@ -366,7 +366,10 @@ describe(createItemsPaginator.name, () => {
   });
 
   it("skips pages with a missing, null or empty items member", async () => {
-    const paginate = createItemsPaginator(pagesOf({ items: [1] }, {}, { items: null }, { items: [] }, { items: [2] }), "items");
+    const paginate = createItemsPaginator(
+      pagesOf({ items: [1] }, {}, { items: null }, { items: [] }, { items: [2] }),
+      "items"
+    );
     expect(await collect(paginate({} as any, {}))).toEqual([1, 2]);
   });
 
