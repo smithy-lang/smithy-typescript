@@ -210,10 +210,9 @@ final class PaginationGenerator implements Runnable {
         if (itemsPath.isEmpty()) {
             return;
         }
-        String outputTypeName = outputSymbol.getName();
-        String accessor = outputTypeName;
+        StringBuilder accessor = new StringBuilder(outputSymbol.getName());
         for (MemberShape member : itemsPath) {
-            accessor = "NonNullable<" + accessor + "[\"" + member.getMemberName() + "\"]>";
+            accessor.insert(0, "NonNullable<").append("[\"").append(member.getMemberName()).append("\"]>");
         }
         MemberShape last = itemsPath.get(itemsPath.size() - 1);
         String itemType = model.expectShape(last.getTarget()) instanceof MapShape
