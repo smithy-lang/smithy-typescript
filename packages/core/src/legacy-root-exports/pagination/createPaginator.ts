@@ -68,6 +68,37 @@ export function createPaginator<
 }
 
 /**
+ * Creates an item-level paginator from a page-level paginator.
+ * Yields each element of the list at `itemsPath`, or each [key, value] entry of a map.
+ *
+ * @internal
+ */
+export function createItemsPaginator<
+  PaginationConfigType extends PaginationConfiguration,
+  InputType extends object,
+  ItemType,
+>(
+  paginator: (config: PaginationConfigType, input: InputType, ...additionalArguments: any[]) => Paginator<any>,
+  itemsPath: string
+): (config: PaginationConfigType, input: InputType, ...additionalArguments: any[]) => Paginator<ItemType> {
+  return async function* paginateOperation(
+    config: PaginationConfigType,
+    input: InputType,
+    ...additionalArguments: any[]
+  ): Paginator<ItemType> {
+    for await (const page of paginator(config, input, ...additionalArguments)) {
+      const items = get(page, itemsPath);
+      if (Array.isArray(items)) {
+        yield* items;
+      } else if (items && typeof items === "object") {
+        yield* Object.entries(items) as ItemType[];
+      }
+    }
+    return undefined;
+  };
+}
+
+/**
  * @internal
  */
 const get = (fromObject: any, path: string): any => {
