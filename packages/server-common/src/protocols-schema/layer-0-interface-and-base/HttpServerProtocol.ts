@@ -124,6 +124,7 @@ export abstract class HttpServerProtocol
     const errorBody = {
       __type: error.name,
       message: (error as any).message ?? error.name,
+      ...(error.name === "ValidationException" && error.fieldList ? { fieldList: error.fieldList } : {}),
     };
 
     this.serializer.write(15 as any, errorBody);

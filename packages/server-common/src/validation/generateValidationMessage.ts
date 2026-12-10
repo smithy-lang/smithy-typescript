@@ -3,9 +3,16 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
+import type { ValidationExceptionField } from "./errors";
 import type { ValidationFailure } from "./types";
 
-export const generateValidationSummary = (failures: readonly ValidationFailure[]): string => {
+export const generateValidationSummary = (failures: readonly ValidationFailure[]): string =>
+  generateValidationSummaryFromFields(
+    failures.map((failure) => ({ path: failure.path, message: generateValidationMessage(failure) }))
+  );
+
+/** @internal */
+export const generateValidationSummaryFromFields = (failures: readonly ValidationExceptionField[]): string => {
   const failingPaths = new Set(failures.map((failure) => failure.path));
 
   let message = `${failures.length} validation error${failures.length > 1 ? "s" : ""} `;
@@ -20,7 +27,7 @@ export const generateValidationSummary = (failures: readonly ValidationFailure[]
     message += "First failure: ";
   }
 
-  return message + generateValidationMessage(failures[0]);
+  return message + failures[0].message;
 };
 
 export const generateValidationMessage = (failure: ValidationFailure): string => {

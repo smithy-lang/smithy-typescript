@@ -20,7 +20,8 @@ import {
   UnknownOperationException,
   ValidationException,
 } from "../validation/errors";
-import { validateServerSchema } from "../validation/validateServerSchema";
+import { generateValidationSummaryFromFields } from "../validation/generateValidationMessage";
+import { getServerSchemaValidationFailures } from "../validation/validateServerSchema";
 import { createCombinedRouter } from "./routing";
 import type { RouterFunction } from "./routing";
 import { createDefaultSerdeContext } from "./serdeContext";
@@ -294,12 +295,15 @@ export class SchemaServiceHandler<Identity extends RequestIdentity = RequestIden
               return;
             }
 
-            const validationFailures = validateServerSchema(inputSchema, input);
+            const validationFailures = getServerSchemaValidationFailures(inputSchema, input);
             if (validationFailures.length === 0) {
               return;
             }
 
-            const validationError = new ValidationException(validationFailures.join("; "));
+            const validationError = new ValidationException(
+              generateValidationSummaryFromFields(validationFailures),
+              validationFailures
+            );
             if (!this.onError) {
               throw validationError;
             }
