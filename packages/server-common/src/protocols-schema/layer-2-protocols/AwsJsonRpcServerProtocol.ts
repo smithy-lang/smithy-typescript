@@ -18,6 +18,7 @@ import type {
 } from "@smithy/types";
 
 import { ServiceException } from "../../validation/errors";
+import { getContentTypeMediaType, getMediaType } from "../../validation/media-type";
 import { resolveErrorStatusCode } from "../error-status";
 import { RpcServerProtocol } from "../layer-1-abstracts/RpcServerProtocol";
 
@@ -94,7 +95,10 @@ export class AwsJsonRpcServerProtocol extends RpcServerProtocol {
     }
 
     const contentType = this.getHeaderValue(request, "content-type");
-    if (contentType !== undefined && contentType !== this.getDefaultContentType()) {
+    if (
+      contentType !== undefined &&
+      getContentTypeMediaType(contentType) !== getMediaType(this.getDefaultContentType()).toLowerCase()
+    ) {
       logger?.debug?.(`${logPrefix}: content-type did not match ${this.getShapeId()}.`);
       return false;
     }
