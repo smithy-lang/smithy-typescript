@@ -4,7 +4,7 @@ namespace smithy.example
 
 service Example {
     version: "1.0.0"
-    operations: [ListThings, ListMap, ListNested, ListNoItems]
+    operations: [ListThings, ListMap, ListEnumMap, ListNested, ListNoItems]
 }
 
 @paginated(inputToken: "nextToken", outputToken: "nextToken", pageSize: "maxResults", items: "things")
@@ -17,6 +17,12 @@ operation ListThings {
 operation ListMap {
     input: ListInput
     output: ListMapOutput
+}
+
+@paginated(inputToken: "nextToken", outputToken: "nextToken", items: "facets")
+operation ListEnumMap {
+    input: ListInput
+    output: ListEnumMapOutput
 }
 
 @paginated(inputToken: "nextToken", outputToken: "nextToken", items: "result.things")
@@ -46,6 +52,11 @@ structure ListMapOutput {
     entries: StringMap
 }
 
+structure ListEnumMapOutput {
+    nextToken: String
+    facets: FacetMap
+}
+
 structure ListNestedOutput {
     nextToken: String
     result: Inner
@@ -66,4 +77,15 @@ list StringList {
 map StringMap {
     key: String
     value: String
+}
+
+@sparse
+map FacetMap {
+    key: FacetName
+    value: Integer
+}
+
+enum FacetName {
+    COLOR
+    SIZE
 }

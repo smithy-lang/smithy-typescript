@@ -7,8 +7,10 @@ package software.amazon.smithy.typescript.codegen;
 import static org.hamcrest.MatcherAssert.assertThat;
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.not;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import org.junit.jupiter.api.Test;
+import software.amazon.smithy.codegen.core.CodegenException;
 import software.amazon.smithy.codegen.core.SymbolProvider;
 import software.amazon.smithy.model.Model;
 import software.amazon.smithy.model.node.Node;
@@ -23,6 +25,10 @@ public class PaginationGeneratorTest {
             .addImport(getClass().getResource("paginated-items.smithy"))
             .assemble()
             .unwrap();
+        return generate(model, operation);
+    }
+
+    private String generate(Model model, String operation) {
         TypeScriptSettings settings = TypeScriptSettings.from(
             model,
             Node.objectNodeBuilder()
@@ -51,8 +57,25 @@ public class PaginationGeneratorTest {
     @Test
     public void generatesKeyValueTupleForMap() {
         String out = generate("ListMap");
-        assertThat(out, containsString("Paginator<[string, NonNullable<ListMapCommandOutput[\"entries\"]>[string]]>"));
+        assertThat(
+            out,
+            containsString(
+                "Paginator<[string, Exclude<NonNullable<ListMapCommandOutput[\"entries\"]>[string], undefined>]>"
+            )
+        );
         assertThat(out, containsString("(paginateListMap, \"entries\")"));
+    }
+
+    @Test
+    public void usesEnumKeyTypeForEnumKeyedMap() {
+        String out = generate("ListEnumMap");
+        assertThat(
+            out,
+            containsString(
+                "Paginator<[FacetName, Exclude<NonNullable<ListEnumMapCommandOutput[\"facets\"]>[FacetName], undefined>]>"
+            )
+        );
+        assertThat(out, containsString("(paginateListEnumMap, \"facets\")"));
     }
 
     @Test
@@ -71,5 +94,15 @@ public class PaginationGeneratorTest {
         assertThat(out, containsString("export const paginateListNoItems:"));
         assertThat(out, not(containsString("paginateListNoItemsItems")));
         assertThat(out, not(containsString("createItemsPaginator")));
+    }
+
+    @Test
+    public void throwsWhenItemsIsNotListOrMap() {
+        Model model = Model.assembler()
+            .addImport(getClass().getResource("paginated-items-invalid.smithy"))
+            .disableValidation()
+            .assemble()
+            .unwrap();
+        assertThrows(CodegenException.class, () -> generate(model, "ListScalar"));
     }
 }

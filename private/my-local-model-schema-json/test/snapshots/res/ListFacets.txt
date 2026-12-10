@@ -1,0 +1,57 @@
+======================== minimal response ========================
+[status] 200
+  
+smithy-protocol: rpc-v2-json
+content-type: application/json
+
+[Uint8Array (json)]
+{}
+
+
+--- [output object] ---
+{
+  $metadata: {
+    httpStatusCode: (number) 200,
+    requestId: (undefined),
+    extendedRequestId: (undefined),
+    cfId: (undefined),
+    attempts: (number) 1,
+    totalRetryDelay: (number) 0
+  }
+}
+
+======================== w/ optional fields ========================
+[status] 200
+  
+smithy-protocol: rpc-v2-json
+content-type: application/json
+
+[Uint8Array (json)]
+{
+  "nextToken": "__nextToken__",
+  "facets": {
+    "key1": 0,
+    "key2": 0,
+    "key3": 0
+  }
+}
+
+
+--- [output object] ---
+{
+  nextToken: "__nextToken__",
+  facets: {
+    key1: (number) 0,
+    key2: (number) 0,
+    key3: (number) 0
+  },
+  $metadata: {
+    httpStatusCode: (number) 200,
+    requestId: (undefined),
+    extendedRequestId: (undefined),
+    cfId: (undefined),
+    attempts: (number) 1,
+    totalRetryDelay: (number) 0
+  }
+}
+

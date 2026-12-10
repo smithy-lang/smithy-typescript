@@ -18,6 +18,9 @@ const _HPO = "HostPrefixOperation";
 const _HPOI = "HostPrefixOperationInput";
 const _LDNATRP = "LabelDoesNotApplyToRpcProtocol";
 const _LE = "LogEvent";
+const _LF = "ListFacets";
+const _LFI = "ListFacetsInput";
+const _LFO = "ListFacetsOutput";
 const _ME = "MetricEvent";
 const _MSLE = "MainServiceLinkedError";
 const _MTE = "MysteryThrottlingError";
@@ -70,6 +73,7 @@ const _eS = "eventStream";
 const _em = "email";
 const _en = "endpoint";
 const _ev = "events";
+const _f = "facets";
 const _fWM = "fieldWithoutMessage";
 const _fWMi = "fieldWithMessage";
 const _g = "gadget";
@@ -266,6 +270,16 @@ export var HostPrefixOperationInput$: StaticStructureSchema = [3, n0, _HPOI,
   [_AI],
   [[0, { [_hL]: 1 }]], 1
 ];
+export var ListFacetsInput$: StaticStructureSchema = [3, n0, _LFI,
+  0,
+  [_nT],
+  [0]
+];
+export var ListFacetsOutput$: StaticStructureSchema = [3, n0, _LFO,
+  0,
+  [_nT, _f],
+  [0, 128 | 1]
+];
 export var LogEvent$: StaticStructureSchema = [3, n0, _LE,
   0,
   [_l, _m],
@@ -344,6 +358,7 @@ var SparseIntegerList: StaticListSchema = [1, n0, _SIL,
 ];
 var TagList = 64 | 0;
 var UniqueTagList = 64 | 0;
+var FacetCounts = 128 | 1;
 var IntegerMap = 128 | 1;
 var SparseIntegerMap: StaticMapSchema = [2, n0, _SIM,
   { [_sp]: 1 }, 0, 1
@@ -379,6 +394,9 @@ export var GetNumbers$: StaticOperationSchema = [9, n0, _GN,
 ];
 export var HostPrefixOperation$: StaticOperationSchema = [9, n0, _HPO,
   { [_en]: ["{AccountId}."] }, () => HostPrefixOperationInput$, () => __Unit
+];
+export var ListFacets$: StaticOperationSchema = [9, n0, _LF,
+  { [_ht]: ["POST", "/list-facets", 200] }, () => ListFacetsInput$, () => ListFacetsOutput$
 ];
 export var PublishEvents$: StaticOperationSchema = [9, n0, _PE,
   { [_ht]: ["POST", "/publish-events", 200] }, () => PublishEventsRequest$, () => PublishEventsResponse$

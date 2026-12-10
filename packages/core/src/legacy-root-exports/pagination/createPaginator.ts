@@ -81,7 +81,7 @@ export function createItemsPaginator<
   paginator: (config: PaginationConfigType, input: InputType, ...additionalArguments: any[]) => Paginator<any>,
   itemsPath: string
 ): (config: PaginationConfigType, input: InputType, ...additionalArguments: any[]) => Paginator<ItemType> {
-  return async function* paginateOperation(
+  return async function* paginateItems(
     config: PaginationConfigType,
     input: InputType,
     ...additionalArguments: any[]

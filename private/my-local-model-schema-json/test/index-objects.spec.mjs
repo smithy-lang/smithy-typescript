@@ -8,6 +8,7 @@ import {
   CodedThrottlingError$,
   ConstrainedAddress$,
   DifferentShapeName$,
+  FacetName,
   Gadget$,
   Gamma$,
   GammaPayload$,
@@ -25,6 +26,10 @@ import {
   HttpLabelCommandCommand,
   HttpLabelCommandInput$,
   HttpLabelCommandOutput$,
+  ListFacets$,
+  ListFacetsCommand,
+  ListFacetsInput$,
+  ListFacetsOutput$,
   LogEvent$,
   MainServiceLinkedError,
   MainServiceLinkedError$,
@@ -34,6 +39,7 @@ import {
   NotificationEvent$,
   paginatecamelCaseOperation,
   paginateGetNumbers,
+  paginateListFacets,
   PublishEvents$,
   PublishEventsCommand,
   PublishEventsRequest$,
@@ -86,6 +92,8 @@ assert(typeof GetNumbersCommand === "function");
 assert(typeof GetNumbers$ === "object");
 assert(typeof HostPrefixOperationCommand === "function");
 assert(typeof HostPrefixOperation$ === "object");
+assert(typeof ListFacetsCommand === "function");
+assert(typeof ListFacets$ === "object");
 assert(typeof PublishEventsCommand === "function");
 assert(typeof PublishEvents$ === "object");
 assert(typeof SubscribeToEventsCommand === "function");
@@ -111,6 +119,8 @@ assert(typeof GetNumbersRequest$ === "object");
 assert(typeof GetNumbersResponse$ === "object");
 assert(typeof HeartbeatEvent$ === "object");
 assert(typeof HostPrefixOperationInput$ === "object");
+assert(typeof ListFacetsInput$ === "object");
+assert(typeof ListFacetsOutput$ === "object");
 assert(typeof LogEvent$ === "object");
 assert(typeof MetricEvent$ === "object");
 assert(typeof NotificationEvent$ === "object");
@@ -129,6 +139,8 @@ assert(typeof UnionMemberCollisionOutput$ === "object");
 assert(typeof ValidatedInput$ === "object");
 assert(typeof ValidatedOutput$ === "object");
 assert(typeof WidgetMember$ === "object");
+// enums
+assert(typeof FacetName === "object");
 // errors
 assert(CodedThrottlingError.prototype instanceof XYZServiceSyntheticServiceException);
 assert(typeof CodedThrottlingError$ === "object");
@@ -152,5 +164,6 @@ assert(typeof waitUntilNumbersMisaligned === "function");
 assert(typeof waitUntilNumbersWhatDoTheyDoAnyway === "function");
 // paginators
 assert(typeof paginateGetNumbers === "function");
+assert(typeof paginateListFacets === "function");
 assert(typeof paginatecamelCaseOperation === "function");
 console.log(`XYZService index test passed.`);

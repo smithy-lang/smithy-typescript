@@ -17,10 +17,12 @@ import software.amazon.smithy.model.Model;
 import software.amazon.smithy.model.knowledge.PaginatedIndex;
 import software.amazon.smithy.model.knowledge.PaginationInfo;
 import software.amazon.smithy.model.knowledge.TopDownIndex;
+import software.amazon.smithy.model.shapes.CollectionShape;
 import software.amazon.smithy.model.shapes.MapShape;
 import software.amazon.smithy.model.shapes.MemberShape;
 import software.amazon.smithy.model.shapes.OperationShape;
 import software.amazon.smithy.model.shapes.ServiceShape;
+import software.amazon.smithy.model.shapes.Shape;
 import software.amazon.smithy.model.traits.PaginatedTrait;
 import software.amazon.smithy.utils.SmithyInternalApi;
 
@@ -35,6 +37,7 @@ final class PaginationGenerator implements Runnable {
     ).toString();
 
     private final Model model;
+    private final SymbolProvider symbolProvider;
     private final TypeScriptWriter writer;
     private final String aggregatedClientName;
     private final PaginationInfo paginatedInfo;
@@ -56,6 +59,7 @@ final class PaginationGenerator implements Runnable {
         String aggregatedClientName
     ) {
         this.model = model;
+        this.symbolProvider = symbolProvider;
         this.writer = writer;
         this.aggregatedClientName = aggregatedClientName;
 
@@ -215,9 +219,18 @@ final class PaginationGenerator implements Runnable {
             accessor.insert(0, "NonNullable<").append("[\"").append(member.getMemberName()).append("\"]>");
         }
         MemberShape last = itemsPath.get(itemsPath.size() - 1);
-        String itemType = model.expectShape(last.getTarget()) instanceof MapShape
-            ? "[string, " + accessor + "[string]]"
-            : accessor + "[number]";
+        Shape target = model.expectShape(last.getTarget());
+        String itemType;
+        if (target instanceof CollectionShape) {
+            itemType = accessor + "[number]";
+        } else if (target instanceof MapShape map) {
+            String key = writer.format("$T", symbolProvider.toSymbol(map.getKey()));
+            itemType = "[" + key + ", Exclude<" + accessor + "[" + key + "], undefined>]";
+        } else {
+            throw new CodegenException(
+                "Paginated items member " + last.getId() + " must target a list or map, found " + target.getType()
+            );
+        }
 
         writer.addImport("createItemsPaginator", null, TypeScriptDependency.SMITHY_CORE);
         writer.writeDocs("@public");
