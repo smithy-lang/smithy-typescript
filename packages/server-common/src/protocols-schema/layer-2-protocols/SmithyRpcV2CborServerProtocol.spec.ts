@@ -153,6 +153,15 @@ describe("SmithyRpcV2CborServerProtocol", () => {
   });
 
   describe("request validation - Content-Type", () => {
+    it.each(["APPLICATION/CBOR", ' \tapplication/cbor\t ; profile="example"'])(
+      "accepts equivalent media type %s",
+      async (contentType) => {
+        const request = makeRequest({ "content-type": contentType, "smithy-protocol": "rpc-v2-cbor" });
+        expect(protocol.claim(request)).toBe(true);
+        await expect(protocol.deserializeRequest(makeUnitOpSchema(), makeContext(), request)).resolves.toEqual({});
+      }
+    );
+
     it("rejects wrong content type", async () => {
       const request = makeRequest({
         "smithy-protocol": "rpc-v2-cbor",

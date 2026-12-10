@@ -17,6 +17,7 @@ import { isSchemaFrameworkException } from "../../validation/errors";
 import { ServiceException } from "../../validation/errors";
 import { NotAcceptableException, UnsupportedMediaTypeException } from "../../validation/errors";
 import { acceptMatches } from "../../validation/accept";
+import { getMediaType } from "../../validation/media-type";
 
 /**
  * @internal
@@ -151,7 +152,10 @@ export abstract class HttpServerProtocol
    */
   protected validateContentType(request: IHttpRequest): void {
     const contentType = this.getHeaderValue(request, "content-type");
-    if (contentType !== undefined && contentType !== this.getDefaultContentType()) {
+    if (
+      contentType !== undefined &&
+      getMediaType(contentType).toLowerCase() !== getMediaType(this.getDefaultContentType()).toLowerCase()
+    ) {
       throw new UnsupportedMediaTypeException();
     }
   }

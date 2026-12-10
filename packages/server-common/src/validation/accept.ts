@@ -1,3 +1,5 @@
+import { getMediaType } from "./media-type";
+
 /**
  * A function for matching the 'Accept' header to an explicit MIME type.
  *
@@ -13,7 +15,7 @@ export const acceptMatches = (acceptHeader: string | null | undefined, responseC
   // see: https://datatracker.ietf.org/doc/html/rfc7231#section-5.3.2
   // we only care if anything in Accept matches a content-type we want to respond with,
   // so we disregard all of the accept-params
-  const acceptableContentTypes = acceptHeader.split(",").map((s) => s.split(";")[0].trim());
+  const acceptableContentTypes = acceptHeader.split(",").map((value) => getMediaType(value).trim());
   const responsePrimaryType = responseContentType.split("/")[0];
 
   for (const type of acceptableContentTypes) {

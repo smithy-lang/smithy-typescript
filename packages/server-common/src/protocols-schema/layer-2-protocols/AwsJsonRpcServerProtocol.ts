@@ -17,7 +17,8 @@ import type {
   StaticOperationSchema,
 } from "@smithy/types";
 
-import { ServiceException, UnsupportedMediaTypeException } from "../../validation/errors";
+import { ServiceException } from "../../validation/errors";
+import { getMediaType } from "../../validation/media-type";
 import { resolveErrorStatusCode } from "../error-status";
 import { RpcServerProtocol } from "../layer-1-abstracts/RpcServerProtocol";
 
@@ -94,7 +95,10 @@ export class AwsJsonRpcServerProtocol extends RpcServerProtocol {
     }
 
     const contentType = this.getHeaderValue(request, "content-type");
-    if (contentType !== undefined && contentType !== this.getDefaultContentType()) {
+    if (
+      contentType !== undefined &&
+      getMediaType(contentType).toLowerCase() !== getMediaType(this.getDefaultContentType()).toLowerCase()
+    ) {
       logger?.debug?.(`${logPrefix}: content-type did not match ${this.getShapeId()}.`);
       return false;
     }
@@ -143,19 +147,6 @@ export class AwsJsonRpcServerProtocol extends RpcServerProtocol {
   public override setSerdeContext(serdeContext: SerdeFunctions): void {
     super.setSerdeContext(serdeContext);
     this.codec.setSerdeContext(serdeContext);
-  }
-
-  /**
-   * Validates that Content-Type matches the expected value.
-   *
-   * Per the spec, the Content-Type MUST be `application/x-amz-json-1.0`
-   * or `application/x-amz-json-1.1` respectively.
-   */
-  protected override validateContentType(request: IHttpRequest): void {
-    const contentType = this.getHeaderValue(request, "content-type");
-    if (contentType !== undefined && contentType !== this.getDefaultContentType()) {
-      throw new UnsupportedMediaTypeException();
-    }
   }
 
   /**

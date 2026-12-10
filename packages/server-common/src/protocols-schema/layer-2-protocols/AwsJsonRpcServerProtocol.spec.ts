@@ -100,9 +100,33 @@ describe("AwsJsonRpcServerProtocol", () => {
       });
     });
 
+    it.each([
+      "\u00a0application/x-amz-json-1.0",
+      "application/x-amz-json-1.0\r\n",
+      "application/x-amz-json-1.1; charset=utf-8",
+      "text/plain; charset=utf-8",
+    ])("does not claim invalid media type %j", (contentType) => {
+      expect(protocol.claim(makeRequest({ "content-type": contentType, "x-amz-target": "ExampleService.MyOp" }))).toBe(
+        false
+      );
+    });
+
+    it.each(["APPLICATION/X-AMZ-JSON-1.0", "application/x-amz-json-1.0; charset=utf-8"])(
+      "claims equivalent media type %s",
+      (contentType) => {
+        expect(
+          protocol.claim(makeRequest({ "content-type": contentType, "x-amz-target": "ExampleService.MyOp" }))
+        ).toBe(true);
+      }
+    );
+
     describe("content-type validation", () => {
-      it("accepts application/x-amz-json-1.0", async () => {
-        const request = makeRequest({ "content-type": "application/x-amz-json-1.0" });
+      it.each([
+        "application/x-amz-json-1.0",
+        "APPLICATION/X-AMZ-JSON-1.0",
+        " \tapplication/x-amz-json-1.0; charset=utf-8",
+      ])("accepts %s", async (contentType) => {
+        const request = makeRequest({ "content-type": contentType });
         const result = await protocol.deserializeRequest(makeUnitOpSchema(), makeContext(), request);
         expect(result).toEqual({});
       });
@@ -243,9 +267,33 @@ describe("AwsJsonRpcServerProtocol", () => {
       });
     });
 
+    it.each([
+      "\u00a0application/x-amz-json-1.1",
+      "application/x-amz-json-1.1\r\n",
+      "application/x-amz-json-1.0; charset=utf-8",
+      "text/plain; charset=utf-8",
+    ])("does not claim invalid media type %j", (contentType) => {
+      expect(protocol.claim(makeRequest({ "content-type": contentType, "x-amz-target": "ExampleService.MyOp" }))).toBe(
+        false
+      );
+    });
+
+    it.each(["APPLICATION/X-AMZ-JSON-1.1", "application/x-amz-json-1.1; charset=utf-8"])(
+      "claims equivalent media type %s",
+      (contentType) => {
+        expect(
+          protocol.claim(makeRequest({ "content-type": contentType, "x-amz-target": "ExampleService.MyOp" }))
+        ).toBe(true);
+      }
+    );
+
     describe("content-type validation", () => {
-      it("accepts application/x-amz-json-1.1", async () => {
-        const request = makeRequest({ "content-type": "application/x-amz-json-1.1" });
+      it.each([
+        "application/x-amz-json-1.1",
+        "APPLICATION/X-AMZ-JSON-1.1",
+        " \tapplication/x-amz-json-1.1; charset=utf-8",
+      ])("accepts %s", async (contentType) => {
+        const request = makeRequest({ "content-type": contentType });
         const result = await protocol.deserializeRequest(makeUnitOpSchema(), makeContext(), request);
         expect(result).toEqual({});
       });

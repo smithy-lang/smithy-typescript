@@ -7,6 +7,10 @@ describe("acceptMatches", () => {
     expect(acceptMatches(value, "text/plain")).toEqual(true);
   });
 
+  it("preserves existing whitespace handling", () => {
+    expect(acceptMatches("\u00a0text/plain\u00a0; q=5", "text/plain")).toEqual(true);
+  });
+
   it("handles explicit matches", () => {
     expect(acceptMatches("text/plain", "text/plain")).toEqual(true);
     expect(acceptMatches("text/plain; q=5", "text/plain")).toEqual(true);
