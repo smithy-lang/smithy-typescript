@@ -18,6 +18,8 @@ export const Crc32Node = no;
 // sha256
 export { Sha256Js } from "./sha256/Sha256Js";
 export { Sha256WebCrypto, Sha256WebCrypto as Sha256 } from "./sha256/Sha256WebCrypto";
+export type { ResolvedShaWebCryptoOptions, ShaWebCryptoOptions } from "./ShaWebCryptoOptions";
+export { resolveShaWebCryptoOptions } from "./ShaWebCryptoOptions";
 export const Sha256Node = no;
 
 // @smithy/chunked-blob-reader

@@ -1,6 +1,11 @@
 import { concatBytes, toUint8Array } from "@smithy/core/serde";
 import type { Checksum, SourceData } from "@smithy/types";
 
+import {
+  type ResolvedShaWebCryptoOptions,
+  resolveShaWebCryptoOptions,
+  type ShaWebCryptoOptions,
+} from "../ShaWebCryptoOptions";
 import { Sha256Js } from "./Sha256Js";
 
 const { digest, sign, importKey } = globalThis?.crypto?.subtle ?? {};
@@ -8,13 +13,6 @@ const subtle: SubtleCrypto | undefined =
   typeof digest === "function" && typeof sign === "function" && typeof importKey === "function"
     ? globalThis.crypto.subtle
     : undefined;
-
-/**
- * Maximum bytes to buffer before falling back to streaming Sha256Js.
- * Prevents OOM when used with large payloads, since WebCrypto requires
- * all data in memory at once for digest().
- */
-const MAX_PENDING_BYTES = 8 * 1024 * 1024; // 8 MB
 
 /**
  * SHA-256 using the Web Crypto API (crypto.subtle) when available,
@@ -31,11 +29,33 @@ export class Sha256WebCrypto implements Checksum {
   private pendingBytes = 0;
   private fallback?: Sha256Js;
   private finished = false;
+  private readonly options: ResolvedShaWebCryptoOptions;
 
-  public constructor(secret?: SourceData) {
+  /**
+   * Returns a constructor that applies `options` to every instance, for callers
+   * that construct checksums themselves with only a secret, such as the
+   * `checksumAlgorithms` client config:
+   *
+   * ```ts
+   * new S3Client({
+   *   checksumAlgorithms: { SHA256: Sha256WebCrypto.withOptions({ maxPendingBytes: 64 * 1024 * 1024 }) },
+   * });
+   * ```
+   */
+  public static withOptions(options: ShaWebCryptoOptions): new (secret?: SourceData) => Sha256WebCrypto {
+    const resolved = resolveShaWebCryptoOptions(options);
+    return class extends this {
+      public constructor(secret?: SourceData) {
+        super(secret, resolved);
+      }
+    };
+  }
+
+  public constructor(secret?: SourceData, options?: ShaWebCryptoOptions) {
     if (secret) {
       this.secret = toUint8Array(secret);
     }
+    this.options = resolveShaWebCryptoOptions(options);
   }
 
   public update(data: Uint8Array): void {
@@ -50,7 +70,7 @@ export class Sha256WebCrypto implements Checksum {
     this.pending.push(data.slice());
     this.pendingBytes += data.byteLength;
 
-    if (this.pendingBytes >= MAX_PENDING_BYTES) {
+    if (this.pendingBytes >= this.options.maxPendingBytes) {
       this.switchToFallback();
     }
   }
