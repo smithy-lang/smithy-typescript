@@ -35,14 +35,33 @@ import { loadCborStructIterator } from "./CborShapeSerializer2";
  * @internal
  */
 export class CborShapeDeserializer2 extends SerdeContext implements ShapeDeserializer<Uint8Array> {
-  public read(schema: Schema, bytes: Uint8Array): any {
+  /** Identifies input errors from a constrained read without masking schema or application errors. */
+  public static isDecodingError(error: unknown): boolean {
+    return error instanceof CborDecodingError;
+  }
+
+  /**
+   * An optional nesting limit applies to arrays, maps, tags, and indefinite strings.
+   * The root container counts as one level. A finite limit also validates collection lengths,
+   * string types, and complete input consumption. The default preserves client behavior.
+   */
+  public read(schema: Schema, bytes: Uint8Array, maxNestingDepth = Infinity): any {
+    if (maxNestingDepth !== Infinity && (!Number.isSafeInteger(maxNestingDepth) || maxNestingDepth < 1)) {
+      throw new RangeError("maxNestingDepth must be a positive safe integer.");
+    }
+    nestingDepth = 0;
+    nestingLimit = maxNestingDepth;
     payload = bytes;
     isBuffer = USE_BUFFER && bytes instanceof Buffer;
     dataView = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
     pos = 0;
     end = bytes.length;
     cacheEpoch = (cacheEpoch + 1) & 0xffff;
-    return readValue(NormalizedSchema.of(schema));
+    const value = readValue(NormalizedSchema.of(schema));
+    if (nestingLimit !== Infinity && pos !== end) {
+      throw decodingError("Unexpected trailing bytes in CBOR payload.");
+    }
+    return value;
   }
 
   /**
@@ -56,6 +75,13 @@ export class CborShapeDeserializer2 extends SerdeContext implements ShapeDeseria
   }
 }
 
+// Only errors created by this decoder use this marker. Schema failures retain their identity.
+class CborDecodingError extends Error {}
+
+function decodingError(message: string): Error {
+  return nestingLimit === Infinity ? new Error(message) : new CborDecodingError(message);
+}
+
 // ─── Module-level decoder state ───────────────────────────────────────────────
 
 const USE_BUFFER = typeof Buffer !== "undefined";
@@ -66,6 +92,8 @@ let isBuffer = false;
 let dataView: DataView = new DataView(new ArrayBuffer(0));
 let pos = 0;
 let end = 0;
+let nestingDepth = 0;
+let nestingLimit = Infinity;
 
 const STRING_CACHE_SIZE = 2048;
 const stringCache: (string | undefined)[] = new Array(STRING_CACHE_SIZE);
@@ -76,40 +104,60 @@ let cacheEpoch = 0;
 
 function readValue(ns: NormalizedSchema): any {
   if (pos >= end) {
-    throw new Error("unexpected end of CBOR payload.");
+    throw decodingError("unexpected end of CBOR payload.");
   }
 
   const major = (payload[pos] & 0b1110_0000) >> 5;
   const minor = payload[pos] & 0b0001_1111;
 
-  if (minor === minorIndefinite && major >= 2 && major <= 5) {
-    return readIndefinite(ns, major);
+  const container =
+    nestingLimit !== Infinity &&
+    (major === majorList ||
+      major === majorMap ||
+      major === majorTag ||
+      (minor === minorIndefinite && (major === majorUnstructuredByteString || major === majorUtf8String)));
+  // Check before any container allocation or recursive read, including unmodeled values.
+  if (container && ++nestingDepth > nestingLimit) {
+    throw decodingError("CBOR nesting depth exceeds the limit.");
   }
+  try {
+    if (minor === minorIndefinite && major >= 2 && major <= 5) {
+      return readIndefinite(ns, major);
+    }
 
-  switch (major) {
-    case majorUint64:
-      return readUnsignedInt();
-    case majorNegativeInt64:
-      return readNegativeInt();
-    case majorUnstructuredByteString:
-      return readByteString();
-    case majorUtf8String:
-      return readUtf8String();
-    case majorList:
-      return readList(ns);
-    case majorMap:
-      return readMap(ns);
-    case majorTag:
-      return readTag(ns);
-    case majorSpecial:
-      return readSpecial();
-    default:
-      throw new Error(`unexpected CBOR major type ${major}.`);
+    switch (major) {
+      case majorUint64:
+        return readUnsignedInt();
+      case majorNegativeInt64:
+        return readNegativeInt();
+      case majorUnstructuredByteString:
+        return readByteString();
+      case majorUtf8String:
+        return readUtf8String();
+      case majorList:
+        return readList(ns);
+      case majorMap:
+        return readMap(ns);
+      case majorTag:
+        return readTag(ns);
+      case majorSpecial:
+        return readSpecial();
+      default:
+        throw decodingError(`unexpected CBOR major type ${major}.`);
+    }
+  } finally {
+    if (container) {
+      --nestingDepth;
+    }
   }
 }
 
 function readList(ns: NormalizedSchema): any[] {
   const count = decodeCount();
+  // Each element needs at least one byte. Check before allocating the declared length.
+  if (nestingLimit !== Infinity && count > end - pos) {
+    throw decodingError("CBOR collection length exceeds the remaining payload.");
+  }
   const memberSchema = ns.isListSchema() ? ns.getValueSchema() : ns;
   const list = Array(count);
   for (let i = 0; i < count; ++i) {
@@ -120,6 +168,9 @@ function readList(ns: NormalizedSchema): any[] {
 
 function readMap(ns: NormalizedSchema): any {
   const count = decodeCount();
+  if (nestingLimit !== Infinity && count > (end - pos) / 2) {
+    throw decodingError("CBOR collection length exceeds the remaining payload.");
+  }
 
   if (ns.isStructSchema()) {
     const startPos = pos;
@@ -208,6 +259,9 @@ function readTag(ns: NormalizedSchema): any {
   if (tagNumber === 1) {
     const docSchema = NormalizedSchema.of(15 satisfies DocumentSchema);
     const epochValue = readValue(docSchema);
+    if (nestingLimit !== Infinity && (typeof epochValue !== "number" || !Number.isFinite(epochValue))) {
+      throw decodingError("Expected a finite CBOR epoch timestamp.");
+    }
     return _parseEpochTimestamp(epochValue);
   }
 
@@ -223,6 +277,14 @@ function readTag(ns: NormalizedSchema): any {
   if (tagNumber === 4) {
     const docSchema = NormalizedSchema.of(15 satisfies DocumentSchema);
     const pair = readValue(docSchema) as [number | bigint, number | bigint];
+    if (
+      nestingLimit !== Infinity &&
+      (!Array.isArray(pair) ||
+        pair.length !== 2 ||
+        !pair.every((value) => typeof value === "bigint" || Number.isInteger(value)))
+    ) {
+      throw decodingError("Expected two integers in a CBOR decimal fraction.");
+    }
     const [rawExponent, mantissa] = pair;
     const normalizer = mantissa < 0 ? -1 : 1;
     const absMantissa = BigInt(normalizer) * BigInt(mantissa);
@@ -280,7 +342,7 @@ function readIndefinite(ns: NormalizedSchema, major: number): any {
     case majorMap:
       return readMapIndefinite(ns);
     default:
-      throw new Error(`unexpected indefinite length for major ${major}.`);
+      throw decodingError(`unexpected indefinite length for major ${major}.`);
   }
 }
 
@@ -303,11 +365,11 @@ function readUtf8StringIndefinite(): string {
       }
       return textDecoder.decode(combined);
     }
-    const bytes = readByteString();
+    const bytes = readByteString(majorUtf8String);
     chunks.push(bytes);
     totalLen += bytes.length;
   }
-  throw new Error("expected break marker.");
+  throw decodingError("expected break marker.");
 }
 
 function readByteStringIndefinite(): Uint8Array {
@@ -330,7 +392,7 @@ function readByteStringIndefinite(): Uint8Array {
     chunks.push(bytes);
     totalLen += bytes.length;
   }
-  throw new Error("expected break marker.");
+  throw decodingError("expected break marker.");
 }
 
 function readListIndefinite(ns: NormalizedSchema): any[] {
@@ -345,7 +407,7 @@ function readListIndefinite(ns: NormalizedSchema): any[] {
     }
     list.push(readValue(memberSchema));
   }
-  throw new Error("expected break marker.");
+  throw decodingError("expected break marker.");
 }
 
 function readMapIndefinite(ns: NormalizedSchema): any {
@@ -401,7 +463,7 @@ function readMapIndefinite(ns: NormalizedSchema): any {
         }
       }
     }
-    throw new Error("expected break marker.");
+    throw decodingError("expected break marker.");
   }
 
   const valueSchema = ns.isMapSchema() ? ns.getValueSchema() : ns;
@@ -415,7 +477,7 @@ function readMapIndefinite(ns: NormalizedSchema): any {
     const key = readUtf8String();
     map[key] = readValue(valueSchema);
   }
-  throw new Error("expected break marker.");
+  throw decodingError("expected break marker.");
 }
 
 // ─── Struct key byte-matching ─────────────────────────────────────────────────
@@ -495,7 +557,7 @@ function decodeArgument(): number | bigint {
       return dataView.getBigUint64(pos - 8);
     }
     default:
-      throw new Error(`unexpected minor value ${minor}.`);
+      throw decodingError(`unexpected minor value ${minor}.`);
   }
 }
 
@@ -517,7 +579,10 @@ function readNegativeInt(): number | bigint {
   return -1 - val;
 }
 
-function readByteString(): Uint8Array {
+function readByteString(expectedMajor: number = majorUnstructuredByteString): Uint8Array {
+  if (nestingLimit !== Infinity && (pos >= end || payload[pos] >> 5 !== expectedMajor)) {
+    throw decodingError("Expected a CBOR string.");
+  }
   const length = decodeCount();
   if (end - pos < length) {
     overflow(length);
@@ -528,6 +593,9 @@ function readByteString(): Uint8Array {
 }
 
 function readUtf8String(): string {
+  if (nestingLimit !== Infinity && (pos >= end || payload[pos] >> 5 !== majorUtf8String)) {
+    throw decodingError("Expected a CBOR text string.");
+  }
   const length = decodeCount();
   if (end - pos < length) {
     overflow(length);
@@ -617,7 +685,7 @@ function readSpecial(): any {
       return dataView.getFloat64(p + 1);
     }
     default:
-      throw new Error(`unexpected minor value ${minor} for major 7.`);
+      throw decodingError(`unexpected minor value ${minor} for major 7.`);
   }
 }
 
@@ -654,7 +722,7 @@ function castBigInt(value: bigint | number): number | bigint {
 }
 
 function overflow(n: number): never {
-  throw new Error(`CBOR: length ${n} greater than remaining buffer length.`);
+  throw decodingError(`CBOR: length ${n} greater than remaining buffer length.`);
 }
 
 // ─── Fallback: transform pre-decoded objects ──────────────────────────────────
