@@ -17,6 +17,8 @@ import type {
   HostPrefixOperationInput,
   HttpLabelCommandInput,
   HttpLabelCommandOutput,
+  ListFacetsInput,
+  ListFacetsOutput,
   PublishEventsRequest,
   PublishEventsResponse,
   SubscribeToEventsRequest,
@@ -34,6 +36,7 @@ import {
   GetNumbers$,
   HostPrefixOperation$,
   HttpLabelCommand$,
+  ListFacets$,
   PublishEvents$,
   SubscribeToEvents$,
   TradeEventStream$,
@@ -47,6 +50,7 @@ const OPERATION_SCHEMAS: StaticOperationSchema[] = [
   camelCaseOperation$,
   GetNumbers$,
   HostPrefixOperation$,
+  ListFacets$,
   PublishEvents$,
   SubscribeToEvents$,
   TradeEventStream$,
@@ -71,6 +75,7 @@ export type XYZServiceHandlerOptions<
     camelCaseOperation: ServerOperation<CamelCaseOperationInput, CamelCaseOperationOutput, Identity, MetricsNative>;
     GetNumbers: ServerOperation<GetNumbersRequest, GetNumbersResponse, Identity, MetricsNative>;
     HostPrefixOperation: ServerOperation<HostPrefixOperationInput, Unit, Identity, MetricsNative>;
+    ListFacets: ServerOperation<ListFacetsInput, ListFacetsOutput, Identity, MetricsNative>;
     PublishEvents: ServerOperation<PublishEventsRequest, PublishEventsResponse, Identity, MetricsNative>;
     SubscribeToEvents: ServerOperation<SubscribeToEventsRequest, SubscribeToEventsResponse, Identity, MetricsNative>;
     TradeEventStream: ServerOperation<TradeEventStreamRequest, TradeEventStreamResponse, Identity, MetricsNative>;
