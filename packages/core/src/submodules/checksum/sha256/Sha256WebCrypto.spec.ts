@@ -1,3 +1,4 @@
+// @vitest-environment happy-dom
 import type { ChecksumConstructor } from "@smithy/types";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
