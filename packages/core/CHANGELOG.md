@@ -1,5 +1,13 @@
 # Change Log
 
+## 3.42.1
+
+### Patch Changes
+
+- 2465df6: Correct the `ConfiguredRetryStrategy` `maxAttempts` documentation: it is the maximum number of attempts including the initial request, not the number of retries.
+- 8268725: Use the event stream media type for the Content-Type and Accept headers of RPC v2 event stream operations.
+- 8cd8713: Improve Crc32Js performance by accumulating the checksum in a local variable instead of a class field.
+
 ## 3.42.0
 
 ### Minor Changes
