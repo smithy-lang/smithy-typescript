@@ -41,8 +41,6 @@ export class Sha256WebCrypto implements Checksum {
    *   checksumAlgorithms: { SHA256: Sha256WebCrypto.withOptions({ maxPendingBytes: 64 * 1024 * 1024 }) },
    * });
    * ```
-   *
-   * Options are validated here rather than on first use.
    */
   public static withOptions(options: ShaWebCryptoOptions): new (secret?: SourceData) => Sha256WebCrypto {
     const resolved = resolveShaWebCryptoOptions(options);

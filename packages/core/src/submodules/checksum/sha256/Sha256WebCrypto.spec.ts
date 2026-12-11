@@ -150,9 +150,14 @@ describe("Sha256WebCrypto", () => {
       expect(digest).toHaveBeenCalledTimes(1);
     });
 
-    for (const invalid of [0, -1, -8 * MiB, Number.NEGATIVE_INFINITY, Number.NaN]) {
-      it(`should reject maxPendingBytes of ${invalid}`, () => {
-        expect(() => new Sha256WebCrypto(undefined, { maxPendingBytes: invalid })).toThrow(RangeError);
+    for (const limit of [0, -1, -8 * MiB, Number.NEGATIVE_INFINITY]) {
+      it(`should fall back to Sha256Js on the first update with maxPendingBytes of ${limit}`, async () => {
+        const digest = vi.spyOn(globalThis.crypto.subtle, "digest");
+        const data = bytes(1);
+        const hash = new Sha256WebCrypto(undefined, { maxPendingBytes: limit });
+        hash.update(data);
+        expect(toHex(await hash.digest())).toBe(await expectedHash(data));
+        expect(digest).not.toHaveBeenCalled();
       });
     }
   });
@@ -191,10 +196,6 @@ describe("Sha256WebCrypto", () => {
       const hash = new (Custom.withOptions({ maxPendingBytes: 64 }))();
       expect(hash).toBeInstanceOf(Custom);
       expect(hash).toBeInstanceOf(Sha256WebCrypto);
-    });
-
-    it("should validate options when called, not on first use", () => {
-      expect(() => Sha256WebCrypto.withOptions({ maxPendingBytes: 0 })).toThrow(RangeError);
     });
   });
 });

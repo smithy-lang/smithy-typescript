@@ -31,21 +31,15 @@ export type ResolvedShaWebCryptoOptions = Required<ShaWebCryptoOptions>;
  * WebCrypto digest() needs the whole message in memory at once, so by default
  * buffering stops at 8 MiB to bound memory use for large payloads.
  */
-const DEFAULT_OPTIONS: Readonly<ResolvedShaWebCryptoOptions> = Object.freeze({
+const DEFAULT_OPTIONS: ResolvedShaWebCryptoOptions = {
   maxPendingBytes: 8 * 1024 * 1024,
-});
+};
 
 /**
- * Applies defaults to every option and validates the result. Keys are resolved
- * one by one so that an explicit `undefined` still gets the default.
+ * Applies defaults to every option. Keys are resolved one by one so that an
+ * explicit `undefined` still gets the default.
  * @internal
  */
-export const resolveShaWebCryptoOptions = (options: ShaWebCryptoOptions = {}): ResolvedShaWebCryptoOptions => {
-  const resolved: ResolvedShaWebCryptoOptions = {
-    maxPendingBytes: options.maxPendingBytes ?? DEFAULT_OPTIONS.maxPendingBytes,
-  };
-  if (!(resolved.maxPendingBytes > 0)) {
-    throw new RangeError(`maxPendingBytes must be a positive number, received ${resolved.maxPendingBytes}.`);
-  }
-  return resolved;
-};
+export const resolveShaWebCryptoOptions = (options: ShaWebCryptoOptions = {}): ResolvedShaWebCryptoOptions => ({
+  maxPendingBytes: options.maxPendingBytes ?? DEFAULT_OPTIONS.maxPendingBytes,
+});
