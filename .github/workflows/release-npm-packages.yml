@@ -1,40 +1,95 @@
 name: release-npm-packages
 
 on:
-  # Fire when a pull request targeting main is closed. The `if` below
-  # ensures we only publish when it was actually merged AND it is the
-  # changesets release PR (see create-release-pr.yml).
-  pull_request:
+  # Fire on pushes to main, not on pull_request: closed. For pull_request
+  # events GitHub runs the workflow file from the PR itself, so a closed PR
+  # could run an edited copy of this file. The release job's npm-publish
+  # environment (main only) is what blocks such copies from publishing; a
+  # pull_request run is on refs/pull/N/merge and cannot enter it. The `check`
+  # job below limits publishing to merges of the changesets release PR (see
+  # create-release-pr.yml).
+  #
+  # Do not rename this file: npm trusted publishing is bound to its name.
+  push:
     branches:
       - main
-    types:
-      - closed
 
 jobs:
+  check:
+    name: Check for release PR merge
+    runs-on: ubuntu-latest
+    # Read-only: this job only looks up which PR produced the pushed commit.
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      is-release: ${{ steps.check.outputs.is-release }}
+    steps:
+      - name: Check that this push merged the release PR
+        id: check
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        # Publish only when the pushed commit is the merge commit of the
+        # changesets "Version NPM packages" PR, opened by the bot from a branch
+        # in this repo (not a fork) into main. GitHub sets merge_commit_sha only
+        # when it merges a PR, so a commit pushed directly to main matches no
+        # PR and is skipped.
+        #
+        # This check does not replace branch protection on main. It does not
+        # stop a force-push of main back to an earlier release merge commit
+        # (changesets then skips versions already published), or extra commits
+        # pushed to changeset-release/main before merge. Branch protection
+        # (no force-push, required review) covers both.
+        #
+        # $GITHUB_SHA and $GITHUB_REPOSITORY, not ${{ }} expansions, to keep
+        # interpolation out of the shell command.
+        run: |
+          matches=$(gh api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA/pulls" \
+            | jq --arg sha "$GITHUB_SHA" --arg repo "$GITHUB_REPOSITORY" '[.[]
+                | select(.merged_at != null)
+                | select(.merge_commit_sha == $sha)
+                | select(.base.ref == "main")
+                | select(.head.ref == "changeset-release/main")
+                | select(.head.repo.full_name == $repo)
+                | select(.user.login == "github-actions[bot]")
+              ] | length')
+          if [ "$matches" -gt 0 ]; then
+            echo "This push merged the release PR; publishing."
+            echo "is-release=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "This push did not merge the release PR; skipping publish."
+            echo "is-release=false" >> "$GITHUB_OUTPUT"
+          fi
+
   release:
     name: Release TypeScript packages to NPM
-    # Only publish when the changesets "Version NPM packages" PR is merged
-    # into main.
-    if: >-
-      github.event.pull_request.merged == true &&
-      github.event.pull_request.head.ref == 'changeset-release/main' &&
-      github.event.pull_request.user.login == 'github-actions[bot]'
+    needs: check
+    if: needs.check.outputs.is-release == 'true'
     runs-on: ubuntu-latest
+    # The npm-publish environment allows deployments from main only. GitHub
+    # enforces this outside this file, so an edited copy of this workflow on
+    # another branch or PR cannot enter it. npm trusted publishing and the AWS
+    # role trust policy require this environment.
+    environment: npm-publish
     permissions:
       id-token: write
       contents: write
     steps:
-      # On a merged pull_request event the default checkout is a stale merge
-      # ref, so explicitly check out the updated main branch to publish it.
+      # Check out the exact commit that the `check` job verified, so a later
+      # push to main cannot change what gets published.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: main
+          ref: ${{ github.sha }}
       - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
         with:
           node-version: 24
           cache: "yarn"
       - name: Install dependencies
         run: yarn install
+      # The OIDC token for this job has
+      # sub = repo:smithy-lang/smithy-typescript:environment:npm-publish.
+      # The role trust policy must accept this value, or this step fails and
+      # the release stops before publish.
       - name: Configure AWS Credentials
         id: credentials
         uses: aws-actions/configure-aws-credentials@e6de054238d6b7531b4efff3b6587d9aade6a06c # v6.2.3
