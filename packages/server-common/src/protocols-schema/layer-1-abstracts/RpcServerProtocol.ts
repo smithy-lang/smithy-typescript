@@ -6,6 +6,7 @@ import type {
   SerdeFunctions,
   StaticOperationSchema,
 } from "@smithy/types";
+import { SerializationException } from "../../validation/errors";
 import { resolveErrorStatusCode } from "../error-status";
 import { HttpServerProtocol } from "../layer-0-interface-and-base/HttpServerProtocol";
 
@@ -59,7 +60,10 @@ export abstract class RpcServerProtocol extends HttpServerProtocol {
     }
 
     const input = await this.deserializer.read(ns, bytes);
-    return (input ?? {}) as Input;
+    if (input == null) {
+      throw new SerializationException();
+    }
+    return input as Input;
   }
 
   /**
