@@ -72,6 +72,16 @@ export interface SchemaServiceHandlerOptions<
    */
   readonly interceptors?: readonly SchemaServerInterceptor<Identity, MetricsNative>[];
 
+  /**
+   * Logger shared by protocol routing, operation handlers, and interceptor hooks.
+   * Uses the same Logger interface as Smithy clients.
+   * The framework logs request exceptions at error level.
+   * Metrics recording failures produce at most one warning per request.
+   * Requests that no protocol accepts produce one warning.
+   * Successful requests without observability failures produce no framework logs.
+   *
+   * @defaultValue A logger that discards messages.
+   */
   readonly logger?: Logger;
 
   /**
@@ -166,252 +176,327 @@ export class SchemaServiceHandler<Identity extends RequestIdentity = RequestIden
    * Handles a framework-created server request.
    */
   public async handle(serverRequest: ServerRequest<Identity>): Promise<HttpResponse> {
-    const frameworkRequest = serverRequest.request as HttpRequest;
-    const claimResult = this.router(frameworkRequest, this.logger);
-    if (!claimResult) {
-      return new HttpResponse({
-        statusCode: 400,
-        body: "Malformed request",
-      });
-    }
-
-    const protocol = claimResult.protocol;
-    const serdeContext = createDefaultSerdeContext();
-    protocol.setSerdeContext(serdeContext);
-
-    const recorder = this.metricsRecorderFactory?.create();
-    const userAttributes: ReadonlyUserAttributes = new Map(serverRequest.userAttributes);
-    let identity = snapshotIdentity(serverRequest.identity);
-    let currentRequest = frameworkRequest;
     let operation: string | undefined;
-    let input: unknown;
-    let output: unknown;
-    let response: HttpResponse | undefined;
-    let error: unknown;
-    let metricsErrorClass: MetricsErrorClass | undefined;
-    let validationErrorWasCustomized = false;
-    const entered = new Set<SchemaServerInterceptor<Identity, MetricsNative>>();
-    const requestStart = performance.now();
-
-    const requestHook = () => ({
-      request: frameworkRequest,
-      identity,
-      metricsRecorder: recorder,
-      userAttributes,
-    });
-
-    const convertError = async (caught: unknown): Promise<HttpResponse> => {
-      const effectiveError =
-        validationErrorWasCustomized || !this.onError ? caught : (this.onError(operation, caught) ?? caught);
-      validationErrorWasCustomized = false;
-      error = effectiveError;
-      const operationDefinition = operation ? this.operationSchemas[operation] : undefined;
-
-      if (isSchemaFrameworkException(effectiveError)) {
-        metricsErrorClass = "Fault";
-        return this.serializeError(protocol, operationDefinition, effectiveError);
+    const loggedExceptions = new Set<unknown>();
+    const logException = (error: unknown): void => {
+      if (loggedExceptions.has(error)) {
+        return;
       }
-
-      if (effectiveError instanceof ServiceException) {
-        metricsErrorClass = "Error";
-        return this.serializeError(protocol, operationDefinition, effectiveError);
+      loggedExceptions.add(error);
+      try {
+        this.logger.error("@smithy/server-common::SchemaServiceHandler: request processing exception.", {
+          operation,
+          error,
+        });
+      } catch {
+        // A logger failure must not change the request outcome.
       }
-
-      metricsErrorClass = "Failure";
-      return this.serializeError(protocol, operationDefinition, new InternalFailureException());
+    };
+    let metricsWarningLogged = false;
+    const warnMetricsFailure = (error: unknown): void => {
+      if (metricsWarningLogged) {
+        return;
+      }
+      metricsWarningLogged = true;
+      try {
+        this.logger.warn("@smithy/server-common::SchemaServiceHandler: metrics recording failed.", {
+          operation,
+          error,
+        });
+      } catch {
+        // A logger failure must not change the request outcome.
+      }
     };
 
-    recordSafely(recorder, (requestRecorder) => requestRecorder.begin());
-
-    const runPipeline = async (): Promise<HttpResponse> => {
-      try {
-        for (const interceptor of this.interceptors) {
-          interceptor.readBeforeExecution?.(requestHook());
-          entered.add(interceptor);
+    try {
+      const frameworkRequest = serverRequest.request as HttpRequest;
+      const claimResult = this.router(frameworkRequest, this.logger);
+      if (!claimResult) {
+        try {
+          this.logger.warn("@smithy/server-common::SchemaServiceHandler: no protocol accepted the request.");
+        } catch {
+          // A logger failure must not change the request outcome.
         }
-
-        if (this.authSchemes.length > 0) {
-          let caller: Readonly<IdentityCaller<Identity>> | undefined;
-          let authScheme: string | undefined;
-          for (const scheme of this.authSchemes) {
-            const result = await scheme.authenticate(currentRequest, identity);
-            if (result) {
-              caller = result;
-              authScheme = scheme.name;
-              break;
-            }
-          }
-          if (!caller) {
-            throw new UnauthenticatedException();
-          }
-
-          identity = addCaller(identity, caller);
-          this.fireRead("readAfterAuthentication", () => ({
-            ...requestHook(),
-            authScheme: authScheme!,
-            caller,
-          }));
-        }
-
-        currentRequest = this.fireModify("modifyBeforeDeserialization", currentRequest, (request) => ({
-          ...requestHook(),
-          request,
-        }));
-
-        const routedOperation = protocol.route(currentRequest, this.operationSchemas, this.logger);
-        operation = routedOperation;
-        if (!routedOperation) {
-          throw new UnknownOperationException();
-        }
-
-        const operationDefinition = this.operationSchemas[routedOperation];
-        const operationHandler = this.handlers[routedOperation];
-        if (!operationDefinition || !operationHandler) {
-          throw new UnknownOperationException();
-        }
-
-        input = await recordTimed(recorder, "DeserializationTime", () =>
-          protocol.deserializeRequest(operationDefinition, serdeContext, currentRequest)
-        );
-
-        const inputHook = () => ({
-          ...requestHook(),
-          operation: routedOperation,
-          input,
+        return new HttpResponse({
+          statusCode: 400,
+          body: "Malformed request",
         });
-        this.fireRead("readAfterDeserialization", inputHook);
-
-        input = this.fireModify("modifyBeforeValidation", input, (value) => ({
-          ...requestHook(),
-          operation: routedOperation,
-          input: value,
-        }));
-
-        if (this.validationEnabled) {
-          recordTimedSync(recorder, "ValidationTime", () => {
-            const inputSchema = operationDefinition[4];
-            if (!inputSchema) {
-              return;
-            }
-
-            const validationFailures = validateServerSchema(inputSchema, input);
-            if (validationFailures.length === 0) {
-              return;
-            }
-
-            const validationError = new ValidationException(validationFailures.join("; "));
-            if (!this.onError) {
-              throw validationError;
-            }
-
-            const replacement = this.onError(routedOperation, validationError);
-            if (replacement) {
-              validationErrorWasCustomized = true;
-              throw replacement;
-            }
-          });
-        }
-
-        this.fireRead("readAfterValidation", inputHook);
-        this.fireRead("readBeforeInvocation", inputHook);
-
-        const operationRequest = Object.freeze({
-          request: frameworkRequest,
-          identity,
-          userAttributes,
-        });
-        const requestContext: ServerOperationContext<Identity, MetricsNative> = Object.freeze({
-          request: operationRequest,
-          operation: routedOperation,
-          operationDefinition,
-          identity,
-          metricsRecorder: recorder,
-          userAttributes,
-        });
-
-        output = await recordTimed(recorder, "ActivityTime", () => operationHandler(input, requestContext));
-
-        this.fireRead("readAfterInvocation", () => ({
-          ...inputHook(),
-          output,
-        }));
-
-        output = this.fireModify("modifyBeforeSerialization", output, (value) => ({
-          ...inputHook(),
-          output: value,
-        }));
-
-        response = await recordTimed(recorder, "SerializationTime", () =>
-          protocol.serializeResponse(operationDefinition, serdeContext, output as object)
-        );
-
-        this.fireRead("readAfterSerialization", () => ({
-          ...inputHook(),
-          output,
-          response: response!,
-        }));
-      } catch (caught: unknown) {
-        error = caught;
-        response = await convertError(caught);
       }
 
-      try {
-        response = this.fireModify("modifyBeforeCompletion", response!, (currentResponse) => ({
+      const protocol = claimResult.protocol;
+      const serdeContext = createDefaultSerdeContext();
+      protocol.setSerdeContext(serdeContext);
+
+      const recorder = this.metricsRecorderFactory?.create();
+      const userAttributes: ReadonlyUserAttributes = new Map(serverRequest.userAttributes);
+      let identity = snapshotIdentity(serverRequest.identity);
+      let currentRequest = frameworkRequest;
+      let input: unknown;
+      let output: unknown;
+      let response: HttpResponse | undefined;
+      let error: unknown;
+      let metricsErrorClass: MetricsErrorClass | undefined;
+      let validationErrorWasCustomized = false;
+      const entered = new Set<SchemaServerInterceptor<Identity, MetricsNative>>();
+      const requestStart = performance.now();
+
+      const requestHook = () => ({
+        request: frameworkRequest,
+        identity,
+        logger: this.logger,
+        metricsRecorder: recorder,
+        userAttributes,
+      });
+
+      const convertError = async (caught: unknown): Promise<HttpResponse> => {
+        logException(caught);
+        const effectiveError =
+          validationErrorWasCustomized || !this.onError ? caught : (this.onError(operation, caught) ?? caught);
+        validationErrorWasCustomized = false;
+        error = effectiveError;
+        const operationDefinition = operation ? this.operationSchemas[operation] : undefined;
+
+        if (isSchemaFrameworkException(effectiveError)) {
+          metricsErrorClass = "Fault";
+          return this.serializeError(protocol, operationDefinition, effectiveError);
+        }
+
+        if (effectiveError instanceof ServiceException) {
+          metricsErrorClass = "Error";
+          return this.serializeError(protocol, operationDefinition, effectiveError);
+        }
+
+        metricsErrorClass = "Failure";
+        return this.serializeError(protocol, operationDefinition, new InternalFailureException());
+      };
+
+      recordSafely(recorder, (requestRecorder) => requestRecorder.begin(), warnMetricsFailure);
+
+      const runPipeline = async (): Promise<HttpResponse> => {
+        try {
+          for (const interceptor of this.interceptors) {
+            interceptor.readBeforeExecution?.(requestHook());
+            entered.add(interceptor);
+          }
+
+          if (this.authSchemes.length > 0) {
+            let caller: Readonly<IdentityCaller<Identity>> | undefined;
+            let authScheme: string | undefined;
+            for (const scheme of this.authSchemes) {
+              const result = await scheme.authenticate(currentRequest, identity);
+              if (result) {
+                caller = result;
+                authScheme = scheme.name;
+                break;
+              }
+            }
+            if (!caller) {
+              throw new UnauthenticatedException();
+            }
+
+            identity = addCaller(identity, caller);
+            this.fireRead("readAfterAuthentication", () => ({
+              ...requestHook(),
+              authScheme: authScheme!,
+              caller,
+            }));
+          }
+
+          currentRequest = this.fireModify("modifyBeforeDeserialization", currentRequest, (request) => ({
+            ...requestHook(),
+            request,
+          }));
+
+          const routedOperation = protocol.route(currentRequest, this.operationSchemas, this.logger);
+          operation = routedOperation;
+          if (!routedOperation) {
+            throw new UnknownOperationException();
+          }
+
+          const operationDefinition = this.operationSchemas[routedOperation];
+          const operationHandler = this.handlers[routedOperation];
+          if (!operationDefinition || !operationHandler) {
+            throw new UnknownOperationException();
+          }
+
+          input = await recordTimed(
+            recorder,
+            "DeserializationTime",
+            () => protocol.deserializeRequest(operationDefinition, serdeContext, currentRequest),
+            warnMetricsFailure
+          );
+
+          const inputHook = () => ({
+            ...requestHook(),
+            operation: routedOperation,
+            input,
+          });
+          this.fireRead("readAfterDeserialization", inputHook);
+
+          input = this.fireModify("modifyBeforeValidation", input, (value) => ({
+            ...requestHook(),
+            operation: routedOperation,
+            input: value,
+          }));
+
+          if (this.validationEnabled) {
+            recordTimedSync(
+              recorder,
+              "ValidationTime",
+              () => {
+                const inputSchema = operationDefinition[4];
+                if (!inputSchema) {
+                  return;
+                }
+
+                const validationFailures = validateServerSchema(inputSchema, input);
+                if (validationFailures.length === 0) {
+                  return;
+                }
+
+                const validationError = new ValidationException(validationFailures.join("; "));
+                if (!this.onError) {
+                  throw validationError;
+                }
+
+                const replacement = this.onError(routedOperation, validationError);
+                if (replacement) {
+                  validationErrorWasCustomized = true;
+                  throw replacement;
+                }
+              },
+              warnMetricsFailure
+            );
+          }
+
+          this.fireRead("readAfterValidation", inputHook);
+          this.fireRead("readBeforeInvocation", inputHook);
+
+          const operationRequest = Object.freeze({
+            request: frameworkRequest,
+            identity,
+            userAttributes,
+          });
+          const requestContext: ServerOperationContext<Identity, MetricsNative> = Object.freeze({
+            request: operationRequest,
+            operation: routedOperation,
+            operationDefinition,
+            identity,
+            logger: this.logger,
+            metricsRecorder: recorder,
+            userAttributes,
+          });
+
+          output = await recordTimed(
+            recorder,
+            "ActivityTime",
+            () => operationHandler(input, requestContext),
+            warnMetricsFailure
+          );
+
+          this.fireRead("readAfterInvocation", () => ({
+            ...inputHook(),
+            output,
+          }));
+
+          output = this.fireModify("modifyBeforeSerialization", output, (value) => ({
+            ...inputHook(),
+            output: value,
+          }));
+
+          response = await recordTimed(
+            recorder,
+            "SerializationTime",
+            () => protocol.serializeResponse(operationDefinition, serdeContext, output as object),
+            warnMetricsFailure
+          );
+
+          this.fireRead("readAfterSerialization", () => ({
+            ...inputHook(),
+            output,
+            response: response!,
+          }));
+        } catch (caught: unknown) {
+          error = caught;
+          response = await convertError(caught);
+        }
+
+        try {
+          response = this.fireModify("modifyBeforeCompletion", response!, (currentResponse) => ({
+            ...requestHook(),
+            operation,
+            input,
+            output,
+            response: currentResponse,
+          }));
+        } catch (caught: unknown) {
+          error = caught;
+          response = await convertError(caught);
+        }
+
+        const executionHook = {
           ...requestHook(),
           operation,
           input,
           output,
-          response: currentResponse,
-        }));
-      } catch (caught: unknown) {
-        error = caught;
-        response = await convertError(caught);
-      }
+          response,
+          error,
+        };
+        for (const interceptor of this.interceptors) {
+          if (!entered.has(interceptor) || !interceptor.readAfterExecution) {
+            continue;
+          }
+          try {
+            interceptor.readAfterExecution(executionHook);
+          } catch (caught: unknown) {
+            // readAfterExecution is best-effort and cannot replace the response.
+            logException(caught);
+          }
+        }
 
-      const executionHook = {
-        ...requestHook(),
-        operation,
-        input,
-        output,
-        response,
-        error,
+        return response!;
       };
-      for (const interceptor of this.interceptors) {
-        if (!entered.has(interceptor) || !interceptor.readAfterExecution) {
-          continue;
-        }
-        try {
-          interceptor.readAfterExecution(executionHook);
-        } catch {
-          // readAfterExecution is best-effort and cannot replace the response.
-        }
-      }
 
-      return response!;
-    };
-
-    try {
-      return await runPipeline();
-    } finally {
-      if (operation) {
-        recordSafely(recorder, (requestRecorder) => requestRecorder.setProperty("Operation", operation));
+      try {
+        return await runPipeline();
+      } finally {
+        if (operation) {
+          recordSafely(
+            recorder,
+            (requestRecorder) => requestRecorder.setProperty("Operation", operation),
+            warnMetricsFailure
+          );
+        }
+        recordSafely(
+          recorder,
+          (requestRecorder) =>
+            requestRecorder.recordRequestOutcome(
+              error === undefined ? "Success" : "Fault",
+              performance.now() - requestStart
+            ),
+          warnMetricsFailure
+        );
+        recordSafely(
+          recorder,
+          (requestRecorder) => requestRecorder.addCount("Error", metricsErrorClass === "Error" ? 1 : 0),
+          warnMetricsFailure
+        );
+        recordSafely(
+          recorder,
+          (requestRecorder) =>
+            requestRecorder.addCount("Fault", metricsErrorClass === "Fault" || metricsErrorClass === "Failure" ? 1 : 0),
+          warnMetricsFailure
+        );
+        recordSafely(
+          recorder,
+          (requestRecorder) => requestRecorder.addCount("Failure", metricsErrorClass === "Failure" ? 1 : 0),
+          warnMetricsFailure
+        );
+        recordSafely(recorder, (requestRecorder) => requestRecorder.end(), warnMetricsFailure);
       }
-      recordSafely(recorder, (requestRecorder) =>
-        requestRecorder.recordRequestOutcome(
-          error === undefined ? "Success" : "Fault",
-          performance.now() - requestStart
-        )
-      );
-      recordSafely(recorder, (requestRecorder) =>
-        requestRecorder.addCount("Error", metricsErrorClass === "Error" ? 1 : 0)
-      );
-      recordSafely(recorder, (requestRecorder) =>
-        requestRecorder.addCount("Fault", metricsErrorClass === "Fault" || metricsErrorClass === "Failure" ? 1 : 0)
-      );
-      recordSafely(recorder, (requestRecorder) =>
-        requestRecorder.addCount("Failure", metricsErrorClass === "Failure" ? 1 : 0)
-      );
-      recordSafely(recorder, (requestRecorder) => requestRecorder.end());
+    } catch (caught: unknown) {
+      logException(caught);
+      throw caught;
     }
   }
 

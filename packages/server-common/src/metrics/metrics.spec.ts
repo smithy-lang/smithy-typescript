@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import type { MetricsRecorder, RequestOutcome } from "@smithy/types";
 
 import { recordSafely, recordTimed, recordTimedSync } from "./metrics";
@@ -71,6 +71,35 @@ describe("recordSafely", () => {
     expect(() => recordSafely(recorder, (r) => r.addTime("ActivityTime", 1))).not.toThrow();
     expect(events).toEqual([{ type: "addTime", name: "ActivityTime", value: 1 }]);
   });
+
+  it("reports a recorder failure without throwing", () => {
+    const recorder = new FakeRecorder([], "addTime");
+    const onError = vi.fn();
+
+    expect(() => recordSafely(recorder, (r) => r.addTime("ActivityTime", 1), onError)).not.toThrow();
+
+    expect(onError).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ message: "addTime failed" }));
+  });
+
+  it("preserves best-effort recording when the error callback throws", () => {
+    const recorder = new FakeRecorder([], "begin");
+    const onError = vi.fn(() => {
+      throw new Error("Logger failed");
+    });
+
+    expect(() => recordSafely(recorder, (r) => r.begin(), onError)).not.toThrow();
+
+    expect(onError).toHaveBeenCalledTimes(1);
+  });
+
+  it("does not report errors when recording succeeds or no recorder is configured", () => {
+    const onError = vi.fn();
+
+    recordSafely(new FakeRecorder([]), (r) => r.begin(), onError);
+    recordSafely(undefined, (r) => r.begin(), onError);
+
+    expect(onError).not.toHaveBeenCalled();
+  });
 });
 
 describe("recordTimed", () => {
@@ -102,6 +131,34 @@ describe("recordTimed", () => {
     const result = await recordTimed(recorder, "ActivityTime", () => Promise.resolve("value"));
     expect(result).toBe("value");
   });
+
+  it.each([false, true])(
+    "preserves the async step outcome when reporting fails (step failure: %s)",
+    async (stepFails) => {
+      const exception = new Error("Activity failed");
+      const onError = vi.fn(() => {
+        throw new Error("Logger failed");
+      });
+      const result = recordTimed(
+        new FakeRecorder([], "addTime"),
+        "ActivityTime",
+        async () => {
+          if (stepFails) {
+            throw exception;
+          }
+          return "value";
+        },
+        onError
+      );
+
+      if (stepFails) {
+        await expect(result).rejects.toBe(exception);
+      } else {
+        await expect(result).resolves.toBe("value");
+      }
+      expect(onError).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ message: "addTime failed" }));
+    }
+  );
 });
 
 describe("recordTimedSync", () => {
@@ -120,5 +177,31 @@ describe("recordTimedSync", () => {
       })
     ).toThrow("validation failed");
     expect(events.find((e) => e.type === "addTime")).toMatchObject({ name: "ValidationTime" });
+  });
+
+  it.each([false, true])("preserves the sync step outcome when reporting fails (step failure: %s)", (stepFails) => {
+    const exception = new Error("Validation failed");
+    const onError = vi.fn(() => {
+      throw new Error("Logger failed");
+    });
+    const runStep = () =>
+      recordTimedSync(
+        new FakeRecorder([], "addTime"),
+        "ValidationTime",
+        () => {
+          if (stepFails) {
+            throw exception;
+          }
+          return "value";
+        },
+        onError
+      );
+
+    if (stepFails) {
+      expect(runStep).toThrow(exception);
+    } else {
+      expect(runStep()).toBe("value");
+    }
+    expect(onError).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ message: "addTime failed" }));
   });
 });
