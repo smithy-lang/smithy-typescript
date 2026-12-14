@@ -26,5 +26,11 @@ export async function splitStream(
   const stream2 = new PassThrough();
   stream.pipe(stream1);
   stream.pipe(stream2);
+  // pipe() does not forward errors: without this listener a source error is unhandled
+  // and both branches stay open forever. Destroy both so consumers observe the failure.
+  stream.once("error", (err) => {
+    stream1.destroy(err);
+    stream2.destroy(err);
+  });
   return [stream1, stream2];
 }
