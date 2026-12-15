@@ -302,5 +302,48 @@ describe("HeaderMarshaller", () => {
 
       expect(() => marshaller.parse(new DataView(header.buffer))).toThrowError("Unrecognized header type tag");
     });
+
+    describe("bounds validation", () => {
+      const outOfBounds = "@smithy/core/event-streams - header extends past the end of the header section";
+
+      // Each header is followed by trailing bytes that sit outside the header section view.
+      const truncatedCases: Array<[string, Uint8Array]> = [
+        ["a header name", Uint8Array.from([0x05, 0x61, 0x62])],
+        ["a long value", Uint8Array.from([...name, 5, 0x00, 0x00, 0x00])],
+        ["a binary value", Uint8Array.from([...name, 6, 0x00, 0x0a, 0x01, 0x02, 0x03])],
+        ["a string value", Uint8Array.from([...name, 7, 0x00, 0x0a, 0x61, 0x62, 0x63])],
+        ["a timestamp value", Uint8Array.from([...name, 8, 0x00, 0x00, 0x00])],
+        ["a uuid value", Uint8Array.from([...name, 9, 0xaa, 0xbb])],
+      ];
+
+      for (const [description, header] of truncatedCases) {
+        it(`should throw when ${description} extends past the header section`, () => {
+          const trailing = Uint8Array.from(Array(32).fill(0x58));
+          const backing = new Uint8Array(header.byteLength + trailing.byteLength);
+          backing.set(header);
+          backing.set(trailing, header.byteLength);
+
+          expect(() => marshaller.parse(new DataView(backing.buffer, 0, header.byteLength))).toThrowError(outOfBounds);
+        });
+      }
+
+      it("should not read past a header section that is a view of a larger buffer", () => {
+        const header = Uint8Array.from([...name, 7, 0x00, 0x10, 0x61, 0x62, 0x63]);
+        const backing = new Uint8Array(8 + header.byteLength + 32).fill(0x58);
+        backing.set(header, 8);
+
+        expect(() => marshaller.parse(new DataView(backing.buffer, 8, header.byteLength))).toThrowError(outOfBounds);
+      });
+
+      it("should parse a value that ends exactly at the header section boundary", () => {
+        const header = Uint8Array.from([...name, 7, 0x00, 0x03, 0x61, 0x62, 0x63]);
+        const backing = new Uint8Array(header.byteLength + 8).fill(0x58);
+        backing.set(header);
+
+        expect(marshaller.parse(new DataView(backing.buffer, 0, header.byteLength))).toEqual({
+          "🦄": { type: "string", value: "abc" },
+        });
+      });
+    });
   });
 });
