@@ -222,9 +222,15 @@ export class SnapshotRunner {
             logger.trace("\n\n--- [output object] ---\n");
             logger.trace(outputSerialization);
           } catch (e) {
-            logger.trace(`\n\n[CommandError]\n`);
-            logger.trace(e.stack);
-            logger.error(`${e.name}: ${e.message}`);
+            if (e.$fault) {
+              // Modeled errors in event streams are expected output, and a stack trace is machine-specific.
+              logger.trace(`\n\n[ExpectedCommandError]\n`);
+              logger.trace(await serializeDocument(e));
+            } else {
+              logger.trace(`\n\n[CommandError]\n`);
+              logger.trace(e.stack);
+              logger.error(`${e.name}: ${e.message}`);
+            }
           }
           logger.trace("\n\n");
         }

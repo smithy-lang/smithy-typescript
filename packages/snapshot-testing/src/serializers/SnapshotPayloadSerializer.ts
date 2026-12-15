@@ -74,7 +74,7 @@ ${toBase64(fromUtf8(utf8))}
 
 function isEvent(str: string): boolean {
   return (
-    (str.includes(":message-type") && str.includes(":event-type")) ||
+    (str.includes(":message-type") && (str.includes(":event-type") || str.includes(":exception-type"))) ||
     str.includes(":date") ||
     str.includes(":chunk-signature")
   );

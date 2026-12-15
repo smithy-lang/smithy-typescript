@@ -44,6 +44,7 @@ class EventStreamTestHandler implements HttpHandler {
     private readonly response: {
       statusCode: number;
       headers: Record<string, string>;
+      body?: string;
       messages?: EventMessageSpec[];
       decodeRequestEvents: boolean;
     }
@@ -55,9 +56,12 @@ class EventStreamTestHandler implements HttpHandler {
       this.requestMessages = decodeEventStreamMessages(await collectBody(request.body));
     }
     const messages = this.response.messages;
-    const body = messages
-      ? Buffer.concat(messages.map((message) => Buffer.from(encodeEventStreamMessage(message))))
-      : Buffer.from(cbor.serialize({}));
+    const body =
+      this.response.body !== undefined
+        ? Buffer.from(this.response.body, "base64")
+        : messages
+          ? Buffer.concat(messages.map((message) => Buffer.from(encodeEventStreamMessage(message))))
+          : Buffer.from(cbor.serialize({}));
     return {
       response: new HttpResponse({
         statusCode: this.response.statusCode,
@@ -125,8 +129,14 @@ function decodeEventStreamMessages(bytes: Uint8Array): Message[] {
   const messages: Message[] = [];
   for (let offset = 0; offset < bytes.byteLength;) {
     const length = view.getUint32(offset);
-    messages.push(eventStreamCodec.decode(bytes.subarray(offset, offset + length)));
+    const message = eventStreamCodec.decode(bytes.subarray(offset, offset + length));
     offset += length;
+    if (message.headers[":chunk-signature"]) {
+      // SigV4 event stream signing wraps each message in a signed frame and ends with an empty signed frame.
+      messages.push(...decodeEventStreamMessages(message.body));
+    } else {
+      messages.push(message);
+    }
   }
   return messages;
 }

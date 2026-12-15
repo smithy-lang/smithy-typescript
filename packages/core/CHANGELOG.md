@@ -1,5 +1,11 @@
 # Change Log
 
+## 3.43.1
+
+### Patch Changes
+
+- eb7a2f8: Fix event stream serde for long headers, implicit payloads alongside header bindings, and error events sent by the client.
+
 ## 3.43.0
 
 ### Minor Changes

@@ -175,6 +175,23 @@ public class TypeScriptWriterTest {
     }
 
     @Test
+    public void unbalancedHtmlInShapeDocsDoesNotJoinAppendedExampleFence() {
+        StringShape shape = StringShape.builder()
+            .id(ShapeId.from("com.example#MyString"))
+            .addTrait(new DocumentationTrait("Some text.<p/>"))
+            .build();
+
+        TypeScriptWriter writer = new TypeScriptWriter("foo");
+        writer.writeShapeDocs(
+            shape,
+            docs -> docs + "\n\n@example To do a thing\n```javascript\nconst input = {};\n```\n"
+        );
+        String result = writer.toString();
+
+        assertThat(result, containsString(" * @example To do a thing\n * ```javascript\n * const input = {};\n * ```"));
+    }
+
+    @Test
     public void addImportSubmodule() {
         TypeScriptWriter writer = new TypeScriptWriter("foo");
         writer.addDependency(TypeScriptDependency.SMITHY_CORE);
