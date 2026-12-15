@@ -492,6 +492,14 @@ public final class HttpProtocolTestGenerator implements Runnable {
             writer.openBlock("const handler = new EventStreamTestHandler({", "});", () -> {
                 writer.write("statusCode: $L,", statusCode);
                 writer.write("headers: $L,", Node.printJson(ObjectNode.fromStringMap(responseHeaders)));
+                initialResponse
+                    .getStringMember("body")
+                    .ifPresent(
+                        body -> writer.write(
+                            "body: $S,",
+                            base64Body(body.getValue(), initialResponse.getStringMemberOrDefault("bodyMediaType", ""))
+                        )
+                    );
                 if (!responseEvents.isEmpty()) {
                     writer.openBlock("messages: [", "],", () -> {
                         for (Event event : responseEvents) {
@@ -595,7 +603,12 @@ public final class HttpProtocolTestGenerator implements Runnable {
                         );
                     }
                 });
-                writer.write("expect(received).toEqual(expectedEvents);");
+                if (testCase.getExpectation().isFailure()) {
+                    // A failure case's events can describe the malformed message, which the client must not yield.
+                    writer.write("expect(received).toEqual(expectedEvents.slice(0, received.length));");
+                } else {
+                    writer.write("expect(received).toEqual(expectedEvents);");
+                }
             }
 
             testCase
@@ -644,13 +657,10 @@ public final class HttpProtocolTestGenerator implements Runnable {
             writer.openBlock("headers: {", "},", () -> {
                 event.getHeaders().forEach((name, header) -> writer.write("$S: $L,", name, headerSpec(header)));
             });
-            event.getBody().ifPresent(body -> {
-                String mediaType = event.getBodyMediaType().orElse("");
-                byte[] bytes = "application/cbor".equals(mediaType)
-                    ? Base64.getDecoder().decode(body)
-                    : body.getBytes(StandardCharsets.UTF_8);
-                writer.write("body: $S,", Base64.getEncoder().encodeToString(bytes));
-            });
+            event.getBody()
+                .ifPresent(
+                    body -> writer.write("body: $S,", base64Body(body, event.getBodyMediaType().orElse("")))
+                );
             event.getBodyMediaType().ifPresent(mediaType -> writer.write("bodyMediaType: $S,", mediaType));
             event.getBytes().ifPresent(bytes -> writer.write("bytes: $S,", Base64.getEncoder().encodeToString(bytes)));
             if (!event.getForbidHeaders().isEmpty()) {
@@ -660,6 +670,13 @@ public final class HttpProtocolTestGenerator implements Runnable {
                 writer.write("requireHeaders: $L,", Node.printJson(Node.fromStrings(event.getRequireHeaders())));
             }
         });
+    }
+
+    private static String base64Body(String body, String mediaType) {
+        byte[] bytes = "application/cbor".equals(mediaType)
+            ? Base64.getDecoder().decode(body)
+            : body.getBytes(StandardCharsets.UTF_8);
+        return Base64.getEncoder().encodeToString(bytes);
     }
 
     private static String headerSpec(EventHeaderValue<?> header) {
@@ -1951,6 +1968,8 @@ public final class HttpProtocolTestGenerator implements Runnable {
             // Handle blobs needing to be converted from strings to their input type of UInt8Array.
             if (workingShape.isBlobShape()) {
                 writer.write("Uint8Array.from($S, (c) => c.charCodeAt(0)),", node.getValue());
+            } else if (workingShape.isTimestampShape()) {
+                writer.write("new Date($S),", node.getValue());
             } else if (workingShape.isFloatShape() || workingShape.isDoubleShape()) {
                 switch (node.getValue()) {
                     case "NaN":
@@ -2204,6 +2223,8 @@ public final class HttpProtocolTestGenerator implements Runnable {
             // Handle blobs needing to be converted from strings to their input type of UInt8Array.
             if (workingShape.isBlobShape()) {
                 writer.write("Uint8Array.from($S, (c) => c.charCodeAt(0)),", node.getValue());
+            } else if (workingShape.isTimestampShape()) {
+                writer.write("new Date($S),", node.getValue());
             } else if (workingShape.isFloatShape() || workingShape.isDoubleShape()) {
                 switch (node.getValue()) {
                     case "NaN":

@@ -7,7 +7,6 @@ import type {
   Message as EventStreamMessage,
   HttpRequest as IHttpRequest,
   HttpResponse as IHttpResponse,
-  Int64,
   MessageHeaderValue,
   MessageHeaders,
   SerdeFunctions,
@@ -16,6 +15,8 @@ import type {
   StaticErrorSchema,
   StaticStructureSchema,
 } from "@smithy/types";
+
+import { Int64 } from "./eventstream-codec/Int64";
 
 /**
  * Separated module for async mixin of EventStream serde capability.
@@ -136,9 +137,19 @@ export class EventStreamSerde {
         event
       );
 
+      const eventSchema = unionSchema.getMemberSchemas()[unionMember];
+      const isError = Boolean(eventSchema?.isStructSchema() && eventSchema.getMergedTraits().error);
+
       const headers: MessageHeaders = {
-        ":event-type": { type: "string", value: eventType },
-        ":message-type": { type: "string", value: "event" },
+        ...(isError
+          ? {
+              ":message-type": { type: "string", value: "exception" },
+              ":exception-type": { type: "string", value: eventType },
+            }
+          : {
+              ":event-type": { type: "string", value: eventType },
+              ":message-type": { type: "string", value: "event" },
+            }),
         ...(hasPayload
           ? { ":content-type": { type: "string", value: explicitPayloadContentType ?? defaultContentType } }
           : {}),
@@ -210,10 +221,12 @@ export class EventStreamSerde {
           // check for event stream bindings
           const out = {} as any;
           let hasBindings = false;
+          let hasExplicitPayload = false;
 
           for (const [name, member] of eventStreamSchema.structIterator()) {
             const { eventHeader, eventPayload } = member.getMergedTraits();
             hasBindings = hasBindings || Boolean(eventHeader || eventPayload);
+            hasExplicitPayload = hasExplicitPayload || Boolean(eventPayload);
             if (eventPayload) {
               // https://smithy.io/2.0/spec/streaming.html#eventpayload-trait
               // structure > :test(member > :test(blob, string, structure, union))
@@ -238,6 +251,12 @@ export class EventStreamSerde {
                 }
               }
             }
+          }
+
+          if (hasBindings && !hasExplicitPayload && body.byteLength > 0) {
+            // Members without event bindings form the implicit payload.
+            const implicitPayload = await this.deserializer.read(eventStreamSchema, body);
+            Object.assign(out, { ...implicitPayload, ...out });
           }
 
           return {
@@ -386,11 +405,14 @@ export class EventStreamSerde {
           } else if (eventHeader) {
             const value = event[unionMember][memberName];
             let type = "binary" as MessageHeaderValue["type"];
+            let headerValue = value;
             if (memberSchema.isNumericSchema()) {
               if ((-2) ** 31 <= value && value <= 2 ** 31 - 1) {
                 type = "integer";
+                headerValue = Number(value);
               } else {
                 type = "long";
+                headerValue = value == null ? value : toInt64(value);
               }
             } else if (memberSchema.isTimestampSchema()) {
               type = "timestamp";
@@ -403,7 +425,7 @@ export class EventStreamSerde {
             if (value != null) {
               additionalHeaders[memberName] = {
                 type,
-                value,
+                value: headerValue,
               };
               delete event[unionMember][memberName];
             }
@@ -456,4 +478,13 @@ export class EventStreamSerde {
       hasPayload,
     };
   }
+}
+
+function toInt64(value: number | bigint): Int64 {
+  if (typeof value === "bigint") {
+    const bytes = new Uint8Array(8);
+    new DataView(bytes.buffer).setBigInt64(0, value);
+    return new Int64(bytes);
+  }
+  return Int64.fromNumber(value);
 }

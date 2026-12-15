@@ -25,6 +25,17 @@ public class DocumentationConverterTest {
     }
 
     @Test
+    public void closesOpenElements() {
+        assertThat(DocumentationConverter.closeOpenElements("Some text.<p/>"), equalTo("Some text.<p/></p>"));
+        assertThat(
+            DocumentationConverter.closeOpenElements("<p>Use <code>x</code>.<p>Then <b>y"),
+            equalTo("<p>Use <code>x</code>.<p>Then <b>y</b></p></p>")
+        );
+        assertThat(DocumentationConverter.closeOpenElements("<p>One.<br/></p>"), equalTo("<p>One.<br/></p>"));
+        assertThat(DocumentationConverter.closeOpenElements("a <bucket-name>"), equalTo("a <bucket-name>"));
+    }
+
+    @Test
     public void unwrapsParagraph() {
         assertThat(
             DocumentationConverter.htmlToMarkdown("<p>A name for the log group.</p>"),

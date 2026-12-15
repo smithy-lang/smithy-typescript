@@ -283,7 +283,10 @@ public final class TypeScriptWriter extends SymbolWriter<TypeScriptWriter, Impor
 
         if (hasDocumentation || hasDeprecation) {
             String docs =
-                hasDocumentation ? shape.getTrait(DocumentationTrait.class).get().getValue() : "";
+                hasDocumentation
+                    ? DocumentationConverter
+                        .closeOpenElements(shape.getTrait(DocumentationTrait.class).get().getValue())
+                    : "";
             docs = docs.replace("{", "\\{").replace("}", "\\}");
 
             if (hasDeprecation) {
@@ -333,7 +336,11 @@ public final class TypeScriptWriter extends SymbolWriter<TypeScriptWriter, Impor
 
         if (hasDocumentation || hasDeprecation) {
             String docs =
-                hasDocumentation ? member.getMemberTrait(model, DocumentationTrait.class).get().getValue() : "";
+                hasDocumentation
+                    ? DocumentationConverter.closeOpenElements(
+                        member.getMemberTrait(model, DocumentationTrait.class).get().getValue()
+                    )
+                    : "";
             docs = docs.replace("{", "\\{").replace("}", "\\}");
 
             if (hasDeprecation) {
