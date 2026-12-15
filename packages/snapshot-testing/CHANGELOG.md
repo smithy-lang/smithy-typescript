@@ -1,5 +1,13 @@
 # Change Log
 
+## 2.4.1
+
+### Patch Changes
+
+- eb7a2f8: Record event stream exception messages and modeled event stream errors deterministically.
+- Updated dependencies [eb7a2f8]
+  - @smithy/core@3.43.1
+
 ## 2.4.0
 
 ### Minor Changes
