@@ -725,6 +725,7 @@ public abstract class HttpBindingProtocolGenerator implements ProtocolGenerator 
                         .forEach(serializingDocumentShapes::add);
                 }
 
+                writeNoContentResponseGuard(context, operation, bindingIndex, trait);
                 calculateContentLength(context);
 
                 writer.openBlock("return new $T({", "});", responseType, () -> {
@@ -737,6 +738,27 @@ public abstract class HttpBindingProtocolGenerator implements ProtocolGenerator 
         writer.write("");
 
         serializingErrorShapes.addAll(OperationIndex.of(context.getModel()).getErrors(operation, context.getService()));
+    }
+
+    // RFC 9110 sections 8.6 and 15: 1xx, 204, 205 and 304 responses carry no content,
+    // and a server must not send Content-Length on a 1xx or 204.
+    private void writeNoContentResponseGuard(
+        GenerationContext context,
+        OperationShape operation,
+        HttpBindingIndex bindingIndex,
+        HttpTrait trait
+    ) {
+        int code = trait.getCode();
+        boolean isNoContentCode = code < 200 || code == 204 || code == 205 || code == 304;
+        if (!isNoContentCode && bindingIndex.getResponseBindings(operation, Location.RESPONSE_CODE).isEmpty()) {
+            return;
+        }
+        TypeScriptWriter writer = context.getWriter();
+        writer.openBlock(
+            "if (statusCode < 200 || statusCode === 204 || statusCode === 205 || statusCode === 304) {",
+            "}",
+            () -> writer.write("body = undefined;")
+        );
     }
 
     private void calculateContentLength(GenerationContext context) {
