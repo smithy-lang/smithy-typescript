@@ -22,9 +22,9 @@ content-type: application/cbor
 ============================================================
 
 [chunk (event-stream object view)]
-  [total-size] 98 [header-size] 81 [prelude-crc] 2596051494
-:event-type: streamError
-:message-type: event
+  [total-size] 106 [header-size] 89 [prelude-crc] 2752993749
+:message-type: exception
+:exception-type: streamError
 :content-type: application/cbor
 
 [cbor object view]
@@ -33,7 +33,7 @@ content-type: application/cbor
 [actual bytes]
 160
 
-[message-crc] 1042863618
+[message-crc] 2451762930
 ============================================================
 
 [chunk (b64)]
@@ -41,32 +41,15 @@ Cg==
 
 
 
---- [output object] ---
+[ExpectedCommandError]
 {
-  events: async_it[
-    {
-      messageEvent: {}
-    },
-    {
-      streamError: {
-        $fault: "server",
-        $response: (undefined),
-        $retryable: (undefined),
-        $metadata: (undefined),
-        name: "StreamError",
-        code: (undefined),
-        message: "Unknown"
-      }
-    }
-  ],
-  $metadata: {
-    httpStatusCode: (number) 200,
-    requestId: (undefined),
-    extendedRequestId: (undefined),
-    cfId: (undefined),
-    attempts: (number) 1,
-    totalRetryDelay: (number) 0
-  }
+  $fault: "server",
+  $response: (undefined),
+  $retryable: (undefined),
+  $metadata: (undefined),
+  name: "StreamError",
+  code: (undefined),
+  message: "Unknown"
 }
 
 ======================== w/ optional fields ========================
@@ -97,9 +80,9 @@ content-type: application/cbor
 ============================================================
 
 [chunk (event-stream object view)]
-  [total-size] 124 [header-size] 81 [prelude-crc] 1164751813
-:event-type: streamError
-:message-type: event
+  [total-size] 132 [header-size] 89 [prelude-crc] 871571563
+:message-type: exception
+:exception-type: streamError
 :content-type: application/cbor
 
 [cbor object view]
@@ -112,7 +95,7 @@ content-type: application/cbor
 162, 103, 109, 101, 115, 115, 97, 103, 101, 107, 95, 95, 109, 101, 115, 115, 97, 103, 101, 95, 95, 100, 99, 111,
 100, 101, 0
 
-[message-crc] 241240013
+[message-crc] 2792675679
 ============================================================
 
 [chunk (b64)]
@@ -120,34 +103,14 @@ Cg==
 
 
 
---- [output object] ---
+[ExpectedCommandError]
 {
-  events: async_it[
-    {
-      messageEvent: {
-        content: "__content__",
-        sequence: (number) 0
-      }
-    },
-    {
-      streamError: {
-        $fault: "server",
-        $response: (undefined),
-        $retryable: (undefined),
-        $metadata: (undefined),
-        name: "StreamError",
-        code: (number) 0,
-        message: "__message__"
-      }
-    }
-  ],
-  $metadata: {
-    httpStatusCode: (number) 200,
-    requestId: (undefined),
-    extendedRequestId: (undefined),
-    cfId: (undefined),
-    attempts: (number) 1,
-    totalRetryDelay: (number) 0
-  }
+  $fault: "server",
+  $response: (undefined),
+  $retryable: (undefined),
+  $metadata: (undefined),
+  name: "StreamError",
+  code: (number) 0,
+  message: "__message__"
 }
 

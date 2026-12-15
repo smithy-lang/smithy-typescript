@@ -615,7 +615,7 @@ final class CommandGenerator implements Runnable {
                         "@throws {@link %s} (%s fault)%n %s",
                         error.getName(),
                         errorTrait.getValue(),
-                        doc.get().getValue()
+                        DocumentationConverter.closeOpenElements(doc.get().getValue())
                     )
                 );
             } else {

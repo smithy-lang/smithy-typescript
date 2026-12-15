@@ -221,6 +221,61 @@ final class DocumentationConverter {
     private DocumentationConverter() {}
 
     /**
+     * Closes the elements a documentation fragment leaves open.
+     *
+     * <p>Generated sections are appended to model documentation before conversion, so an
+     * element the model leaves open, such as {@code <p/>}, which opens like {@code <p>},
+     * would otherwise take in the appended sections.
+     *
+     * @param html documentation text from a single model trait.
+     * @return the text with closing tags appended for open elements.
+     */
+    static String closeOpenElements(String html) {
+        if (html == null || html.indexOf('<') < 0) {
+            return html;
+        }
+
+        Deque<String> open = new ArrayDeque<>();
+        StringBuilder result = new StringBuilder();
+        int position = 0;
+
+        while (position < html.length()) {
+            int start = html.indexOf('<', position);
+            if (start < 0) {
+                result.append(html, position, html.length());
+                break;
+            }
+            result.append(html, position, start);
+
+            int close = html.indexOf('>', start);
+            String raw = close < 0 ? null : html.substring(start, close + 1);
+            Matcher matcher = raw == null ? null : TAG.matcher(raw);
+            if (matcher == null || !matcher.matches()) {
+                result.append('<');
+                position = start + 1;
+                continue;
+            }
+            position = close + 1;
+
+            String name = matcher.group("name").toLowerCase(Locale.ROOT);
+            if (!RECOGNIZED.contains(name) || name.equals("br") || name.equals("hr")) {
+                result.append(raw);
+            } else if (!matcher.group("closing").isEmpty()) {
+                open.removeFirstOccurrence(name);
+                result.append(raw);
+            } else {
+                open.push(name);
+                result.append(raw);
+            }
+        }
+
+        while (!open.isEmpty()) {
+            result.append("</").append(open.pop()).append('>');
+        }
+        return result.toString();
+    }
+
+    /**
      * Converts the HTML in a documentation string to Markdown.
      *
      * <p>Input with no markup or entities comes back unchanged.
