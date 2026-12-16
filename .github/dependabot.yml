@@ -10,3 +10,31 @@ updates:
           - "*"
     commit-message:
       prefix: "ci"
+  # All packages (packages/*, private/*) share the root yarn.lock, so one
+  # entry at "/" covers the whole monorepo. Minor and patch updates are grouped
+  # into one weekly PR; major updates still get one PR each for review.
+  - package-ecosystem: "npm"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    groups:
+      npm-minor-and-patch:
+        update-types:
+          - "minor"
+          - "patch"
+    commit-message:
+      prefix: "chore(deps)"
+  # Replaces the update-smithy-gradle-plugin.yml workflow. Note: the smithy
+  # Gradle plugin version is set in gradle.properties (smithyGradleVersion) and
+  # read indirectly by settings.gradle.kts, which Dependabot may not detect.
+  - package-ecosystem: "gradle"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    groups:
+      gradle-minor-and-patch:
+        update-types:
+          - "minor"
+          - "patch"
+    commit-message:
+      prefix: "chore(deps)"
