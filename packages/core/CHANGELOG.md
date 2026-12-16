@@ -1,5 +1,11 @@
 # Change Log
 
+## 3.43.2
+
+### Patch Changes
+
+- 7724c7f: Validate event stream header name and value lengths against the header section when decoding
+
 ## 3.43.1
 
 ### Patch Changes
