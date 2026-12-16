@@ -20,7 +20,7 @@ class TestProtocol extends HttpServerProtocol {
     setSerdeContext() {},
   };
 
-  constructor() {
+  constructor(private readonly contentType = "application/json") {
     super({ defaultNamespace: "test.namespace" });
   }
 
@@ -37,7 +37,7 @@ class TestProtocol extends HttpServerProtocol {
   }
 
   protected getDefaultContentType(): string {
-    return "application/json";
+    return this.contentType;
   }
 
   public async deserializeRequest<Input extends object>(): Promise<Input> {
@@ -97,6 +97,58 @@ describe("HttpServerProtocol", () => {
   });
 
   describe("validateContentType", () => {
+    it("normalizes the protocol default media type", () => {
+      protocol = new TestProtocol("Application/JSON; charset=utf-8");
+      expect(() => protocol.testValidateContentType(makeRequest({ "content-type": "application/json" }))).not.toThrow();
+    });
+
+    it.each([
+      "application/json; charset=utf-8",
+      "APPLICATION/JSON",
+      ' \tApplication/Json\t ; charset="UTF-8"',
+      "application/json; charset=latin1",
+      'application/json; profile="example"; charset=utf-8',
+      'application/json; profile="example, other"',
+      "application/json \t; \t; charset=utf-8; \t",
+      'application/json; profile="example\\", other"',
+    ])("allows equivalent media type %s", (contentType) => {
+      expect(() => protocol.testValidateContentType(makeRequest({ "content-type": contentType }))).not.toThrow();
+    });
+
+    it.each([
+      "text/json",
+      "text/plain; charset=utf-8",
+      "application/problem+json; charset=utf-8",
+      "application/jsonp",
+      "application/problem+json",
+      "*/*",
+      "application/*",
+      "",
+      "application/json, text/plain",
+      "application/json; charset=utf-8, text/plain",
+      'application/json; profile=x", text/plain"',
+      'application/json; profile="unterminated',
+      'application/json; profile="example\\"", text/plain',
+    ])("rejects a different media type %s", (contentType) => {
+      expect(() => protocol.testValidateContentType(makeRequest({ "content-type": contentType }))).toThrow(
+        UnsupportedMediaTypeException
+      );
+    });
+
+    it.each(["\r", "\n", "\v", "\f", "\u00a0", "\ufeff"])("rejects non-HTTP whitespace %j", (whitespace) => {
+      for (const contentType of [whitespace + "application/json", "application/json" + whitespace]) {
+        expect(() => protocol.testValidateContentType(makeRequest({ "content-type": contentType }))).toThrow(
+          UnsupportedMediaTypeException
+        );
+      }
+    });
+
+    it("rejects non-ASCII media types even if Unicode case folding would match", () => {
+      protocol = new TestProtocol("application/x-k");
+      const request = makeRequest({ "content-type": "application/x-\u212a" });
+      expect(() => protocol.testValidateContentType(request)).toThrow(UnsupportedMediaTypeException);
+    });
+
     it("allows matching content type", () => {
       const request = makeRequest({ "content-type": "application/json" });
       expect(() => protocol.testValidateContentType(request)).not.toThrow();
@@ -117,11 +169,14 @@ describe("HttpServerProtocol", () => {
       expect(() => protocol.testValidateContentType(request)).toThrow(UnsupportedMediaTypeException);
     });
 
-    it("allows the event stream media type only for input event streams", () => {
-      const request = makeRequest({ "content-type": "application/vnd.amazon.eventstream" });
-      expect(() => protocol.testValidateContentType(request, true)).not.toThrow();
-      expect(() => protocol.testValidateContentType(request)).toThrow(UnsupportedMediaTypeException);
-    });
+    it.each(["application/vnd.amazon.eventstream", " \tAPPLICATION/VND.AMAZON.EVENTSTREAM; version=1"])(
+      "allows event stream media type %s only for input event streams",
+      (contentType) => {
+        const request = makeRequest({ "content-type": contentType });
+        expect(() => protocol.testValidateContentType(request, true)).not.toThrow();
+        expect(() => protocol.testValidateContentType(request)).toThrow(UnsupportedMediaTypeException);
+      }
+    );
 
     it("allows the document media type for input event streams", () => {
       const request = makeRequest({ "content-type": "application/json" });

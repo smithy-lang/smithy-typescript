@@ -17,6 +17,7 @@ import { isSchemaFrameworkException } from "../../validation/errors";
 import { ServiceException } from "../../validation/errors";
 import { NotAcceptableException, UnsupportedMediaTypeException } from "../../validation/errors";
 import { acceptMatches } from "../../validation/accept";
+import { getContentTypeMediaType, getMediaType } from "../../validation/media-type";
 
 const EVENT_STREAM_CONTENT_TYPE = "application/vnd.amazon.eventstream";
 
@@ -154,10 +155,14 @@ export abstract class HttpServerProtocol
    */
   protected validateContentType(request: IHttpRequest, allowEventStream = false): void {
     const contentType = this.getHeaderValue(request, "content-type");
+    if (contentType === undefined) {
+      return;
+    }
+
+    const mediaType = getContentTypeMediaType(contentType);
     if (
-      contentType !== undefined &&
-      contentType !== this.getDefaultContentType() &&
-      !(allowEventStream && contentType === EVENT_STREAM_CONTENT_TYPE)
+      mediaType !== getMediaType(this.getDefaultContentType()).toLowerCase() &&
+      !(allowEventStream && mediaType === EVENT_STREAM_CONTENT_TYPE)
     ) {
       throw new UnsupportedMediaTypeException();
     }

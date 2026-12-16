@@ -43,7 +43,13 @@ describe("AwsRestJsonServerProtocol", () => {
   });
 
   describe("content-type handling", () => {
-    it("accepts application/json for document body operations", async () => {
+    it.each([
+      "application/json",
+      "application/json; charset=utf-8",
+      "APPLICATION/JSON",
+      ' \tApplication/Json\t ; charset="UTF-8"',
+      "application/json; charset=latin1",
+    ])("accepts %s for document body operations", async (contentType) => {
       // Operation with non-bound members (document body).
       const inputSchema: any = [3, "test", "Input", 0, ["name"], [0]];
       const opSchema = [
@@ -55,15 +61,15 @@ describe("AwsRestJsonServerProtocol", () => {
         "unit",
       ] satisfies StaticOperationSchema;
 
-      const body = new TextEncoder().encode(JSON.stringify({ name: "test" }));
+      const body = new TextEncoder().encode(JSON.stringify({ name: "café" }));
       const request = makeRequest({
-        headers: { "content-type": "application/json" },
+        headers: { "content-type": contentType },
         body,
         path: "/items",
       });
 
       const result: any = await protocol.deserializeRequest(opSchema, makeContext(), request);
-      expect(result.name).toBe("test");
+      expect(result.name).toBe("café");
     });
 
     it("rejects wrong content-type for document body operations", async () => {
