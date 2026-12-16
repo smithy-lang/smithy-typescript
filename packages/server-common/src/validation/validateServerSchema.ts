@@ -5,190 +5,168 @@
 
 import { NormalizedSchema } from "@smithy/core/schema";
 import { NumericValue } from "@smithy/core/serde";
-import { RE2 } from "re2-wasm";
 import type { $SchemaRef, StaticStructureSchema } from "@smithy/types";
+
+import type { ValidationExceptionField } from "./errors";
+import { generateValidationMessage } from "./generateValidationMessage";
 import type { ServerSchemaTraits } from "./serverSchemaTraits";
+import { RequiredValidationFailure, type ValidationFailure } from "./types";
+import { EnumValidator, IntegerEnumValidator, LengthValidator, PatternValidator, RangeValidator } from "./validators";
 
 /**
- * Validates data against a schema, including server-side constraint traits
- * (length, range, pattern, uniqueItems).
- *
- * This is the server-side equivalent of `@smithy/typecheck`'s `validateSchema`,
- * extended with constraint enforcement for input validation.
+ * Validates server input types and constraints.
  *
  * @public
- * @param schema - to validate against.
- * @param data - to validate.
- * @param path - object path for error message contextualization.
- * @returns list of validation error strings (empty if valid).
+ * @param schema - schema for the input.
+ * @param data - input to validate.
+ * @param path - JSON pointer to the input.
+ * @returns validation messages, or an empty list for valid input.
  */
-export function validateServerSchema(schema: $SchemaRef, data: unknown, path = "{}"): string[] {
-  const errors: string[] = [];
+export function validateServerSchema(schema: $SchemaRef, data: unknown, path = ""): string[] {
+  return getServerSchemaValidationFailures(schema, data, path).map((failure) => failure.message);
+}
+
+/**
+ * Collects validation messages and their JSON pointers for the server pipeline.
+ * @internal
+ */
+export function getServerSchemaValidationFailures(
+  schema: $SchemaRef,
+  data: unknown,
+  path = ""
+): ValidationExceptionField[] {
+  const errors: ValidationExceptionField[] = [];
   if (data == undefined) {
     return errors;
   }
+
   const $ = NormalizedSchema.of(schema);
   const traits = $.getMergedTraits() as ServerSchemaTraits;
+  const add = (failure: ValidationFailure | null) => {
+    if (failure) {
+      errors.push({ path: failure.path, message: generateValidationMessage(failure) });
+    }
+  };
+  const typeError = (expected: string) =>
+    errors.push({ path, message: `${path}: expected ${expected}, got ${typeof data}.` });
+  const length = (actual: number) => {
+    if (traits.length) {
+      add(new LengthValidator(...traits.length).validate({ length: actual }, path));
+    }
+  };
 
   if ($.isStringSchema()) {
     if (typeof data !== "string") {
-      errors.push(`${path}: expected string, got ${typeof data}.`);
+      typeError("string");
     } else {
-      validateLength(errors, path, data.length, traits);
-      validatePattern(errors, path, data, traits);
+      length(data.length);
+      if (traits.pattern) {
+        add(new PatternValidator(traits.pattern).validate(data, path));
+      }
+      if (traits.enum) {
+        add(new EnumValidator(...traits.enum).validate(data, path));
+      }
     }
   } else if ($.isNumericSchema()) {
     if (typeof data !== "number") {
-      errors.push(`${path}: expected number, got ${typeof data}.`);
+      typeError("number");
+    } else if (traits.integer && !Number.isInteger(data)) {
+      errors.push({ path, message: `Value at '${path}' failed to satisfy constraint: Member must be an integer` });
     } else {
-      validateRange(errors, path, data, traits);
+      if (traits.range) {
+        add(new RangeValidator(...traits.range).validate(data, path));
+      }
+      if (traits.intEnum) {
+        add(new IntegerEnumValidator(traits.intEnum).validate(data, path));
+      }
     }
   } else if ($.isBigIntegerSchema()) {
     if (typeof data !== "bigint") {
-      errors.push(`${path}: expected bigint, got ${typeof data}.`);
+      typeError("bigint");
     }
   } else if ($.isBigDecimalSchema()) {
     if (!(data instanceof NumericValue)) {
-      errors.push(`${path}: expected NumericValue, got ${typeof data}.`);
+      typeError("NumericValue");
     }
   } else if ($.isBooleanSchema()) {
     if (typeof data !== "boolean") {
-      errors.push(`${path}: expected boolean, got ${typeof data}.`);
+      typeError("boolean");
     }
   } else if ($.isBlobSchema()) {
-    if ($.isStreaming()) {
-      // many types are allowed for streaming payloads.
-    } else {
+    if (!$.isStreaming()) {
       if (!(data instanceof Uint8Array)) {
-        errors.push(`${path}: expected Uint8Array, got ${typeof data}.`);
+        typeError("Uint8Array");
       } else {
-        validateLength(errors, path, data.byteLength, traits);
+        length(data.byteLength);
       }
     }
   } else if ($.isTimestampSchema()) {
     if (!(data instanceof Date)) {
-      errors.push(`${path}: expected Date, got ${typeof data}.`);
+      typeError("Date");
     }
   } else if ($.isMapSchema()) {
     if (typeof data !== "object") {
-      errors.push(`${path}: expected map object, got ${typeof data}.`);
+      typeError("map object");
     } else {
       const entries = Object.entries(data as object);
-      validateLength(errors, path, entries.length, traits);
-      const sparse = !!traits.sparse;
-      const map$ = $.getValueSchema();
+      length(entries.length);
       for (const [key, value] of entries) {
+        // The key constraint applies to the map, as in the official malformedEnum tests.
+        errors.push(...getServerSchemaValidationFailures($.getKeySchema(), key, path));
+        const memberPath = appendPointer(path, key);
         if (value == null) {
-          if (!sparse) {
-            errors.push(`${path}["${key}"]: should be non-null.`);
+          if (!traits.sparse) {
+            add(new RequiredValidationFailure(memberPath));
           }
         } else {
-          errors.push(...validateServerSchema(map$, value, path + `["${key}"]`));
+          errors.push(...getServerSchemaValidationFailures($.getValueSchema(), value, memberPath));
         }
       }
     }
   } else if ($.isListSchema()) {
     if (!Array.isArray(data)) {
-      errors.push(`${path}: expected array (list), got ${typeof data}.`);
+      typeError("array (list)");
     } else {
-      validateLength(errors, path, data.length, traits);
-      validateUniqueItems(errors, path, data, traits);
-      const list$ = $.getValueSchema();
-      const sparse = !!traits.sparse;
-
+      length(data.length);
+      const seen = new Set<string>();
       for (let i = 0; i < data.length; ++i) {
+        const memberPath = appendPointer(path, String(i));
         const value = data[i];
+        if (traits.uniqueItems) {
+          const serialized = JSON.stringify(value);
+          if (seen.has(serialized)) {
+            add({ constraintType: "uniqueItems", path: memberPath, failureValue: null });
+          }
+          seen.add(serialized);
+        }
         if (value == null) {
-          if (!sparse) {
-            errors.push(`${path}[${i}]: should be non-null.`);
+          if (!traits.sparse) {
+            add(new RequiredValidationFailure(memberPath));
           }
         } else {
-          errors.push(...validateServerSchema(list$, value, path + `[${i}]`));
+          errors.push(...getServerSchemaValidationFailures($.getValueSchema(), value, memberPath));
         }
       }
     }
   } else if ($.isStructSchema()) {
     if (typeof data !== "object") {
-      errors.push(`${path}: expected {${$.getName(true)}}, got ${typeof data}`);
+      typeError(`{${$.getName(true)}}`);
     } else {
-      const keys = new Set(Object.keys(data as object));
       let required = ($.getSchema() as StaticStructureSchema)?.[6] ?? 0;
       for (const [member, member$] of $.structIterator()) {
-        keys.delete(member);
         const value = (data as Record<string, unknown>)[member];
-        const isRequired = required-- > 0;
-        if (isRequired && value == null) {
-          errors.push(`${path}.${member}: is required.`);
+        const memberPath = appendPointer(path, member);
+        if (required-- > 0 && value == null) {
+          add(new RequiredValidationFailure(memberPath));
         } else {
-          errors.push(...validateServerSchema(member$, value, path + `.${member}`));
+          errors.push(...getServerSchemaValidationFailures(member$, value, memberPath));
         }
       }
     }
   }
-
   return errors;
 }
 
-/**
- * Validates length constraint (applies to strings, blobs, lists, maps).
- */
-function validateLength(errors: string[], path: string, actualLength: number, traits: ServerSchemaTraits): void {
-  const constraint = traits.length;
-  if (!constraint) {
-    return;
-  }
-  const [min, max] = constraint;
-  if (min !== undefined && actualLength < min) {
-    errors.push(`${path}: length ${actualLength} is less than minimum ${min}.`);
-  }
-  if (max !== undefined && actualLength > max) {
-    errors.push(`${path}: length ${actualLength} exceeds maximum ${max}.`);
-  }
-}
-
-/**
- * Validates range constraint (applies to numbers).
- */
-function validateRange(errors: string[], path: string, value: number, traits: ServerSchemaTraits): void {
-  const constraint = traits.range;
-  if (!constraint) {
-    return;
-  }
-  const [min, max] = constraint;
-  if (min !== undefined && value < min) {
-    errors.push(`${path}: value ${value} is less than minimum ${min}.`);
-  }
-  if (max !== undefined && value > max) {
-    errors.push(`${path}: value ${value} exceeds maximum ${max}.`);
-  }
-}
-
-/**
- * Validates pattern constraint (applies to strings).
- */
-function validatePattern(errors: string[], path: string, value: string, traits: ServerSchemaTraits): void {
-  const pattern = traits.pattern;
-  if (!pattern) {
-    return;
-  }
-  if (!new RE2(pattern, "u").test(value)) {
-    errors.push(`${path}: value does not match pattern: ${pattern}.`);
-  }
-}
-
-/**
- * Validates uniqueItems constraint (applies to lists).
- */
-function validateUniqueItems(errors: string[], path: string, data: unknown[], traits: ServerSchemaTraits): void {
-  if (!traits.uniqueItems) {
-    return;
-  }
-  const seen = new Set<string>();
-  for (let i = 0; i < data.length; ++i) {
-    const serialized = JSON.stringify(data[i]);
-    if (seen.has(serialized)) {
-      errors.push(`${path}[${i}]: duplicate item violates uniqueItems constraint.`);
-    }
-    seen.add(serialized);
-  }
+function appendPointer(path: string, segment: string): string {
+  return `${path}/${segment.replace(/~/g, "~0").replace(/\//g, "~1")}`;
 }

@@ -1,0 +1,57 @@
+POST https://localhost 
+/mock-required-endpoint/service/RpcV2CborCorpusTests/operation/EventStreamRequest
+
+content-type: application/vnd.amazon.eventstream
+smithy-protocol: rpc-v2-cbor
+accept: application/cbor
+amz-sdk-invocation-id: 1111abcd-uuid-uuid-uuid-000000001111
+amz-sdk-request: attempt=1; max=3
+
+[async_iterable (Readable)]
+
+[chunk (event-stream object view)]
+  [total-size] 102 [header-size] 85 [prelude-crc] 1750202623
+:event-type: initial-request
+:message-type: event
+:content-type: application/cbor
+
+[cbor object view]
+{}
+
+[actual bytes]
+160
+
+[message-crc] 802441068
+============================================================
+
+[chunk (event-stream object view)]
+  [total-size] 118 [header-size] 81 [prelude-crc] 266120036
+:event-type: sendMessage
+:message-type: event
+:content-type: application/cbor
+
+[cbor object view]
+{
+  "content": "__content__"
+}
+
+[actual bytes]
+161, 103, 99, 111, 110, 116, 101, 110, 116, 107, 95, 95, 99, 111, 110, 116, 101, 110, 116, 95, 95
+
+[message-crc] 911922064
+============================================================
+
+[chunk (event-stream object view)]
+  [total-size] 62 [header-size] 46 [prelude-crc] 2816857153
+:event-type: endStream
+:message-type: event
+
+[empty]
+
+
+[message-crc] 3886124263
+============================================================
+
+[chunk (b64)]
+Cg==
+

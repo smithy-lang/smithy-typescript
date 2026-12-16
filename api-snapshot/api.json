@@ -97,10 +97,13 @@
     "Md5Js": "function",
     "Md5Node": "function(node-only)",
     "readableStreamHasher": "function(node-only)",
+    "ResolvedShaWebCryptoOptions": "type(object)",
+    "resolveShaWebCryptoOptions": "function",
     "Sha256": "function",
     "Sha256Js": "function",
     "Sha256Node": "function(node-only)",
-    "Sha256WebCrypto": "function"
+    "Sha256WebCrypto": "function",
+    "ShaWebCryptoOptions": "type(interface)"
   },
   "@smithy/core/client": {
     "_json": "function",

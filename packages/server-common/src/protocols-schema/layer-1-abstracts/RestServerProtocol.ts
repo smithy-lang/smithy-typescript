@@ -7,6 +7,7 @@ import type {
   SerdeFunctions,
   StaticOperationSchema,
 } from "@smithy/types";
+import { SerializationException } from "../../validation/errors";
 import { HttpServerProtocol } from "../layer-0-interface-and-base/HttpServerProtocol";
 
 /**
@@ -205,6 +206,9 @@ export abstract class RestServerProtocol extends HttpServerProtocol {
         const bytes = await collectBody(request.body, context);
         if (bytes.byteLength > 0) {
           const bodyData = await this.deserializer.read(ns, bytes);
+          if (bodyData == null) {
+            throw new SerializationException();
+          }
           for (const member of nonBoundMembers) {
             if (bodyData[member] != null) {
               callerInput[member] = bodyData[member];

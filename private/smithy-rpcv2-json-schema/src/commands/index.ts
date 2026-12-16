@@ -1,6 +1,7 @@
 // smithy-typescript generated code
 export * from "./BigDecimalOperationCommand";
 export * from "./BigIntegerOperationCommand";
+export * from "./DiscriminatedUnionOperationCommand";
 export * from "./EmptyInputOutputCommand";
 export * from "./FractionalSecondsCommand";
 export * from "./GreetingWithErrorsCommand";

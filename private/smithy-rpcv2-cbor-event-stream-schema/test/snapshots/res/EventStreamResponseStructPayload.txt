@@ -1,0 +1,106 @@
+======================== minimal response ========================
+[status] 200
+  
+smithy-protocol: rpc-v2-cbor
+content-type: application/cbor
+
+[async_iterable (Readable)]
+
+[chunk (event-stream object view)]
+  [total-size] 105 [header-size] 88 [prelude-crc] 2494567315
+:event-type: structPayloadEvent
+:message-type: event
+:content-type: application/cbor
+
+[cbor object view]
+null
+
+[actual bytes]
+246
+
+[message-crc] 848180719
+============================================================
+
+[chunk (b64)]
+Cg==
+
+
+
+--- [output object] ---
+{
+  events: async_it[
+    {
+      structPayloadEvent: {
+        payload: (null)
+      }
+    }
+  ],
+  $metadata: {
+    httpStatusCode: (number) 200,
+    requestId: (undefined),
+    extendedRequestId: (undefined),
+    cfId: (undefined),
+    attempts: (number) 1,
+    totalRetryDelay: (number) 0
+  }
+}
+
+======================== w/ optional fields ========================
+[status] 200
+  
+smithy-protocol: rpc-v2-cbor
+content-type: application/cbor
+
+[async_iterable (Readable)]
+
+[chunk (event-stream object view)]
+  [total-size] 195 [header-size] 118 [prelude-crc] 1928436075
+:event-type: structPayloadEvent
+:message-type: event
+:content-type: application/cbor
+contentType: __contentType__
+
+[cbor object view]
+{
+  "stringMember": "__stringMember__",
+  "integerMember": 0,
+  "booleanMember": false
+}
+
+[actual bytes]
+163, 108, 115, 116, 114, 105, 110, 103, 77, 101, 109, 98, 101, 114, 112, 95, 95, 115, 116, 114, 105, 110, 103, 77,
+101, 109, 98, 101, 114, 95, 95, 109, 105, 110, 116, 101, 103, 101, 114, 77, 101, 109, 98, 101, 114, 0, 109, 98,
+111, 111, 108, 101, 97, 110, 77, 101, 109, 98, 101, 114, 244
+
+[message-crc] 314708465
+============================================================
+
+[chunk (b64)]
+Cg==
+
+
+
+--- [output object] ---
+{
+  events: async_it[
+    {
+      structPayloadEvent: {
+        contentType: "__contentType__",
+        payload: {
+          stringMember: "__stringMember__",
+          integerMember: (number) 0,
+          booleanMember: (boolean) false
+        }
+      }
+    }
+  ],
+  $metadata: {
+    httpStatusCode: (number) 200,
+    requestId: (undefined),
+    extendedRequestId: (undefined),
+    cfId: (undefined),
+    attempts: (number) 1,
+    totalRetryDelay: (number) 0
+  }
+}
+

@@ -13,6 +13,11 @@ import {
   BigIntegerOperationCommand,
 } from "./commands/BigIntegerOperationCommand";
 import {
+  type DiscriminatedUnionOperationCommandInput,
+  type DiscriminatedUnionOperationCommandOutput,
+  DiscriminatedUnionOperationCommand,
+} from "./commands/DiscriminatedUnionOperationCommand";
+import {
   type EmptyInputOutputCommandInput,
   type EmptyInputOutputCommandOutput,
   EmptyInputOutputCommand,
@@ -82,6 +87,7 @@ import { RpcV2JsonProtocolClient } from "./RpcV2JsonProtocolClient";
 const commands = {
   BigDecimalOperationCommand,
   BigIntegerOperationCommand,
+  DiscriminatedUnionOperationCommand,
   EmptyInputOutputCommand,
   FractionalSecondsCommand,
   GreetingWithErrorsCommand,
@@ -139,6 +145,24 @@ export interface RpcV2JsonProtocol {
     args: BigIntegerOperationCommandInput,
     options: RpcV2JsonProtocolRequestOptions,
     cb: (err: any, data?: BigIntegerOperationCommandOutput) => void
+  ): void;
+
+  /**
+   * @see {@link DiscriminatedUnionOperationCommand}
+   */
+  discriminatedUnionOperation(): Promise<DiscriminatedUnionOperationCommandOutput>;
+  discriminatedUnionOperation(
+    args: DiscriminatedUnionOperationCommandInput,
+    options?: RpcV2JsonProtocolRequestOptions
+  ): Promise<DiscriminatedUnionOperationCommandOutput>;
+  discriminatedUnionOperation(
+    args: DiscriminatedUnionOperationCommandInput,
+    cb: (err: any, data?: DiscriminatedUnionOperationCommandOutput) => void
+  ): void;
+  discriminatedUnionOperation(
+    args: DiscriminatedUnionOperationCommandInput,
+    options: RpcV2JsonProtocolRequestOptions,
+    cb: (err: any, data?: DiscriminatedUnionOperationCommandOutput) => void
   ): void;
 
   /**

@@ -140,13 +140,21 @@ export class NotAcceptableException {
  *
  * @public
  */
+export interface ValidationExceptionField {
+  path: string;
+  message: string;
+}
+
 export class ValidationException extends Error {
   readonly name = "ValidationException";
   readonly $fault = "client";
   readonly statusCode = 400;
   readonly $frameworkError = true;
 
-  constructor(message?: string) {
+  constructor(
+    message?: string,
+    readonly fieldList?: ValidationExceptionField[]
+  ) {
     super(message);
     Object.setPrototypeOf(this, ValidationException.prototype);
   }

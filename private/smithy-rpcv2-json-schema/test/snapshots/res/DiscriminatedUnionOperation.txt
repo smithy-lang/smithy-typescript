@@ -1,0 +1,105 @@
+======================== minimal response ========================
+[status] 200
+  
+smithy-protocol: rpc-v2-json
+content-type: application/json
+
+[Uint8Array (json)]
+{}
+
+
+--- [output object] ---
+{
+  $metadata: {
+    httpStatusCode: (number) 200,
+    requestId: (undefined),
+    extendedRequestId: (undefined),
+    cfId: (undefined),
+    attempts: (number) 1,
+    totalRetryDelay: (number) 0
+  }
+}
+
+======================== w/ optional fields ========================
+[status] 200
+  
+smithy-protocol: rpc-v2-json
+content-type: application/json
+
+[Uint8Array (json)]
+{
+  "shape": {
+    "circle": {
+      "radius": 0
+    }
+  },
+  "defaultShape": {
+    "circle": {
+      "radius": 0
+    }
+  },
+  "shapes": [
+    {
+      "rectangle": {
+        "width": 0,
+        "height": 0
+      }
+    },
+    {
+      "frame": {
+        "content": {}
+      }
+    },
+    {
+      "labeled": {
+        "label": {
+          "code": 0
+        }
+      }
+    }
+  ]
+}
+
+
+--- [output object] ---
+{
+  shape: {
+    circle: {
+      radius: (number) 0
+    }
+  },
+  defaultShape: {
+    circle: {
+      radius: (number) 0
+    }
+  },
+  shapes: [
+    {
+      rectangle: {
+        width: (number) 0,
+        height: (number) 0
+      }
+    },
+    {
+      frame: {
+        content: {}
+      }
+    },
+    {
+      labeled: {
+        label: {
+          code: (number) 0
+        }
+      }
+    }
+  ],
+  $metadata: {
+    httpStatusCode: (number) 200,
+    requestId: (undefined),
+    extendedRequestId: (undefined),
+    cfId: (undefined),
+    attempts: (number) 1,
+    totalRetryDelay: (number) 0
+  }
+}
+

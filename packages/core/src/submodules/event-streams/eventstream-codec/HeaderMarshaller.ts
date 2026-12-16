@@ -103,10 +103,16 @@ export class HeaderMarshaller {
   parse(headers: DataView): MessageHeaders {
     const out: MessageHeaders = {};
     let position = 0;
+    const bytes = (length: number): Uint8Array => {
+      if (position + length > headers.byteLength) {
+        throw new Error("@smithy/core/event-streams - header extends past the end of the header section");
+      }
+      return new Uint8Array(headers.buffer, headers.byteOffset + position, length);
+    };
 
     while (position < headers.byteLength) {
       const nameLength = headers.getUint8(position++);
-      const name = this.toUtf8(new Uint8Array(headers.buffer, headers.byteOffset + position, nameLength));
+      const name = this.toUtf8(bytes(nameLength));
       position += nameLength;
 
       switch (headers.getUint8(position++)) {
@@ -145,7 +151,7 @@ export class HeaderMarshaller {
         case HEADER_VALUE_TYPE.long:
           out[name] = {
             type: LONG_TAG,
-            value: new Int64(new Uint8Array(headers.buffer, headers.byteOffset + position, 8)),
+            value: new Int64(bytes(8)),
           };
           position += 8;
           break;
@@ -154,7 +160,7 @@ export class HeaderMarshaller {
           position += 2;
           out[name] = {
             type: BINARY_TAG,
-            value: new Uint8Array(headers.buffer, headers.byteOffset + position, binaryLength),
+            value: bytes(binaryLength),
           };
           position += binaryLength;
           break;
@@ -163,19 +169,19 @@ export class HeaderMarshaller {
           position += 2;
           out[name] = {
             type: STRING_TAG,
-            value: this.toUtf8(new Uint8Array(headers.buffer, headers.byteOffset + position, stringLength)),
+            value: this.toUtf8(bytes(stringLength)),
           };
           position += stringLength;
           break;
         case HEADER_VALUE_TYPE.timestamp:
           out[name] = {
             type: TIMESTAMP_TAG,
-            value: new Date(new Int64(new Uint8Array(headers.buffer, headers.byteOffset + position, 8)).valueOf()),
+            value: new Date(new Int64(bytes(8)).valueOf()),
           };
           position += 8;
           break;
         case HEADER_VALUE_TYPE.uuid:
-          const uuidBytes = new Uint8Array(headers.buffer, headers.byteOffset + position, 16);
+          const uuidBytes = bytes(16);
           position += 16;
           out[name] = {
             type: UUID_TAG,

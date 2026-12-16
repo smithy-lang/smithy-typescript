@@ -4,8 +4,11 @@
  */
 package software.amazon.smithy.typescript.codegen.schema;
 
+import java.util.ArrayDeque;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeSet;
@@ -15,6 +18,7 @@ import software.amazon.smithy.model.shapes.Shape;
 import software.amazon.smithy.model.shapes.ShapeId;
 import software.amazon.smithy.model.traits.AuthDefinitionTrait;
 import software.amazon.smithy.model.traits.EndpointTrait;
+import software.amazon.smithy.model.traits.EnumTrait;
 import software.amazon.smithy.model.traits.ErrorTrait;
 import software.amazon.smithy.model.traits.EventHeaderTrait;
 import software.amazon.smithy.model.traits.EventPayloadTrait;
@@ -41,7 +45,6 @@ import software.amazon.smithy.model.traits.SensitiveTrait;
 import software.amazon.smithy.model.traits.SparseTrait;
 import software.amazon.smithy.model.traits.StreamingTrait;
 import software.amazon.smithy.model.traits.TimestampFormatTrait;
-import software.amazon.smithy.model.traits.Trait;
 import software.amazon.smithy.model.traits.UniqueItemsTrait;
 import software.amazon.smithy.model.traits.XmlAttributeTrait;
 import software.amazon.smithy.model.traits.XmlFlattenedTrait;
@@ -111,6 +114,7 @@ public final class SchemaTraitFilterIndex implements KnowledgeIndex {
     );
     private final Map<Shape, Boolean> cache = new HashMap<>();
     private final Model model;
+    private boolean constraintTraitsEnabled;
 
     SchemaTraitFilterIndex(Model model) {
         Set<Shape> protocolDefinitionTraits = model.getShapesWithTrait(ProtocolDefinitionTrait.class);
@@ -134,9 +138,7 @@ public final class SchemaTraitFilterIndex implements KnowledgeIndex {
         }
 
         this.model = model;
-        for (Shape shape : model.toSet()) {
-            cache.put(shape, hasSchemaTraits(shape));
-        }
+        rebuildCache();
     }
 
     public static SchemaTraitFilterIndex of(Model model) {
@@ -148,12 +150,9 @@ public final class SchemaTraitFilterIndex implements KnowledgeIndex {
      * Call this in SSDK mode to include validation constraints in generated schemas.
      */
     public void enableConstraintTraits() {
+        constraintTraitsEnabled = true;
         includedTraits.addAll(CONSTRAINT_TRAITS);
-        // Invalidate cache since trait inclusion changed.
-        cache.clear();
-        for (Shape shape : model.toSet()) {
-            cache.put(shape, hasSchemaTraits(shape));
-        }
+        rebuildCache();
     }
 
     /**
@@ -165,45 +164,60 @@ public final class SchemaTraitFilterIndex implements KnowledgeIndex {
     }
 
     /**
-     * This operation is cached on call.
+     * Queries the cached graph of shapes that need runtime schema traits.
      *
-     * @param shape - structure or member, usually.
+     * @param shape - a shape from this model.
      * @return whether it has at least 1 trait that is needed in a schema.
      */
     public boolean hasSchemaTraits(Shape shape) {
-        return hasSchemaTraits(shape, 0);
+        return cache.getOrDefault(shape, false);
     }
 
-    private boolean hasSchemaTraits(Shape shape, int depth) {
-        if (cache.containsKey(shape)) {
-            return cache.get(shape);
-        }
-        if (depth > 20) {
-            return false;
-        }
-        boolean hasSchemaTraits = shape
-            .getAllTraits()
-            .values()
-            .stream()
-            .map(Trait::toShapeId)
-            .anyMatch(this::includeTrait);
+    boolean hasServerValidationType(Shape shape) {
+        return constraintTraitsEnabled && (shape.isByteShape() || shape.isShortShape()
+            || shape.isIntegerShape()
+            || shape.isLongShape()
+            || shape.isIntEnumShape()
+            || shape.isEnumShape()
+            || shape.hasTrait(EnumTrait.class));
+    }
 
-        if (hasSchemaTraits) {
-            cache.put(shape, true);
-            return true;
+    /**
+     * Propagates trait requirements to containing shapes without a depth limit.
+     * Each shape enters the queue at most once, including shapes in cycles.
+     */
+    private void rebuildCache() {
+        cache.clear();
+        Set<Shape> shapes = new HashSet<>(model.toSet());
+        for (Shape shape : model.toSet()) {
+            shapes.addAll(shape.getAllMembers().values());
         }
-
-        boolean membersHaveSchemaTraits = shape
-            .getAllMembers()
-            .values()
-            .stream()
-            .anyMatch(ms -> hasSchemaTraits(ms, depth + 1));
-        boolean targetHasSchemaTraits = shape
-            .asMemberShape()
-            .map(ms -> hasSchemaTraits(model.expectShape(ms.getTarget()), depth + 1))
-            .orElse(false);
-
-        cache.put(shape, membersHaveSchemaTraits || targetHasSchemaTraits);
-        return cache.get(shape);
+        Map<Shape, List<Shape>> parents = new HashMap<>();
+        ArrayDeque<Shape> pending = new ArrayDeque<>();
+        for (Shape shape : shapes) {
+            boolean direct = hasServerValidationType(shape) || shape.getAllTraits()
+                .keySet()
+                .stream()
+                .anyMatch(this::includeTrait);
+            cache.put(shape, direct);
+            if (direct) {
+                pending.add(shape);
+            }
+            for (Shape member : shape.getAllMembers().values()) {
+                parents.computeIfAbsent(member, ignored -> new ArrayList<>()).add(shape);
+            }
+            shape.asMemberShape().ifPresent(member -> {
+                Shape target = model.expectShape(member.getTarget());
+                parents.computeIfAbsent(target, ignored -> new ArrayList<>()).add(shape);
+            });
+        }
+        while (!pending.isEmpty()) {
+            for (Shape parent : parents.getOrDefault(pending.removeFirst(), List.of())) {
+                if (!cache.get(parent)) {
+                    cache.put(parent, true);
+                    pending.add(parent);
+                }
+            }
+        }
     }
 }

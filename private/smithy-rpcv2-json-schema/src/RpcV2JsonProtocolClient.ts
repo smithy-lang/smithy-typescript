@@ -54,6 +54,10 @@ import type {
   BigIntegerOperationCommandInput,
   BigIntegerOperationCommandOutput,
 } from "./commands/BigIntegerOperationCommand";
+import type {
+  DiscriminatedUnionOperationCommandInput,
+  DiscriminatedUnionOperationCommandOutput,
+} from "./commands/DiscriminatedUnionOperationCommand";
 import type { EmptyInputOutputCommandInput, EmptyInputOutputCommandOutput } from "./commands/EmptyInputOutputCommand";
 import type {
   FractionalSecondsCommandInput,
@@ -111,6 +115,7 @@ export { __Client };
 export type ServiceInputTypes =
   | BigDecimalOperationCommandInput
   | BigIntegerOperationCommandInput
+  | DiscriminatedUnionOperationCommandInput
   | EmptyInputOutputCommandInput
   | FractionalSecondsCommandInput
   | GreetingWithErrorsCommandInput
@@ -131,6 +136,7 @@ export type ServiceInputTypes =
 export type ServiceOutputTypes =
   | BigDecimalOperationCommandOutput
   | BigIntegerOperationCommandOutput
+  | DiscriminatedUnionOperationCommandOutput
   | EmptyInputOutputCommandOutput
   | FractionalSecondsCommandOutput
   | GreetingWithErrorsCommandOutput

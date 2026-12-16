@@ -55,12 +55,12 @@ class TestProtocol extends HttpServerProtocol {
   }
 
   // Expose protected methods for testing.
-  public testValidateContentType(request: IHttpRequest) {
-    return this.validateContentType(request);
+  public testValidateContentType(request: IHttpRequest, allowEventStream?: boolean) {
+    return this.validateContentType(request, allowEventStream);
   }
 
-  public testValidateAccept(request: IHttpRequest) {
-    return this.validateAccept(request);
+  public testValidateAccept(request: IHttpRequest, allowEventStream?: boolean) {
+    return this.validateAccept(request, allowEventStream);
   }
 
   public testGetHeaderValue(request: IHttpRequest, name: string) {
@@ -116,6 +116,17 @@ describe("HttpServerProtocol", () => {
       const request = makeRequest({ "Content-Type": "text/plain" });
       expect(() => protocol.testValidateContentType(request)).toThrow(UnsupportedMediaTypeException);
     });
+
+    it("allows the event stream media type only for input event streams", () => {
+      const request = makeRequest({ "content-type": "application/vnd.amazon.eventstream" });
+      expect(() => protocol.testValidateContentType(request, true)).not.toThrow();
+      expect(() => protocol.testValidateContentType(request)).toThrow(UnsupportedMediaTypeException);
+    });
+
+    it("allows the document media type for input event streams", () => {
+      const request = makeRequest({ "content-type": "application/json" });
+      expect(() => protocol.testValidateContentType(request, true)).not.toThrow();
+    });
   });
 
   describe("validateAccept", () => {
@@ -137,6 +148,17 @@ describe("HttpServerProtocol", () => {
     it("allows type wildcard (application/*)", () => {
       const request = makeRequest({ accept: "application/*" });
       expect(() => protocol.testValidateAccept(request)).not.toThrow();
+    });
+
+    it("allows the event stream media type only for output event streams", () => {
+      const request = makeRequest({ accept: "application/vnd.amazon.eventstream" });
+      expect(() => protocol.testValidateAccept(request, true)).not.toThrow();
+      expect(() => protocol.testValidateAccept(request)).toThrow(NotAcceptableException);
+    });
+
+    it("allows the document media type for output event streams", () => {
+      const request = makeRequest({ accept: "application/json" });
+      expect(() => protocol.testValidateAccept(request, true)).not.toThrow();
     });
 
     it("throws NotAcceptableException for incompatible accept", () => {

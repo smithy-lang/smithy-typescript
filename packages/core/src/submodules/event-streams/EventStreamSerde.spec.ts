@@ -826,4 +826,101 @@ describe(EventStreamSerde.name, () => {
       expect(decoded.sessionId).toBe("my-session-value");
     });
   });
+
+  describe("header and error event bindings", () => {
+    const cborCodec = new CborCodec();
+    const marshaller = new EventStreamMarshaller({ utf8Encoder: toUtf8, utf8Decoder: fromUtf8 });
+    const serde = new EventStreamSerde({
+      marshaller,
+      serializer: cborCodec.createSerializer(),
+      deserializer: cborCodec.createDeserializer(),
+      defaultContentType: "application/cbor",
+    });
+    const codec = new EventStreamCodec(toUtf8, fromUtf8);
+
+    const streamingUnion = [
+      3,
+      "ns",
+      "Events",
+      { streaming: 1 },
+      ["headersAndImplicitPayload", "error"],
+      [
+        [
+          3,
+          "ns",
+          "HeadersAndImplicitPayload",
+          0,
+          ["longHeader", "payload"],
+          [
+            [0, "ns", "LongHeader", { eventHeader: 1 }, 1 satisfies NumericSchema] satisfies StaticSimpleSchema,
+            0 satisfies StringSchema,
+          ],
+        ] satisfies StaticStructureSchema,
+        [-3, "ns", "ErrorEvent", { error: "client" }, ["message"], [0 satisfies StringSchema]],
+      ],
+    ] as any;
+    const containerSchema: StaticStructureSchema = [3, "ns", "Container", 0, ["stream"], [streamingUnion]];
+
+    async function serializeOne(event: any) {
+      const body = await serde.serializeEventStream({
+        eventStream: (async function* () {
+          yield event;
+        })(),
+        requestSchema: NormalizedSchema.of(containerSchema),
+      });
+      const chunks: Uint8Array[] = [];
+      for await (const chunk of body as AsyncIterable<Uint8Array>) {
+        chunks.push(chunk);
+      }
+      return codec.decode(Buffer.concat(chunks));
+    }
+
+    it("serializes numeric headers outside the int32 range as long", async () => {
+      const message = await serializeOne({ headersAndImplicitPayload: { longHeader: 4294967294, payload: "p" } });
+
+      expect(message.headers.longHeader.type).toBe("long");
+      expect(String(message.headers.longHeader.value)).toBe("4294967294");
+    });
+
+    it("serializes error members as exception messages", async () => {
+      const message = await serializeOne({ error: { message: "foo" } });
+
+      expect(message.headers[":message-type"]).toEqual({ type: "string", value: "exception" });
+      expect(message.headers[":exception-type"]).toEqual({ type: "string", value: "error" });
+      expect(message.headers[":event-type"]).toBeUndefined();
+      expect(cbor.deserialize(message.body)).toEqual({ message: "foo" });
+    });
+
+    it("deserializes the implicit payload alongside header bindings", async () => {
+      const response = new HttpResponse({
+        statusCode: 200,
+        body: marshaller.serialize(
+          {
+            async *[Symbol.asyncIterator]() {
+              yield {};
+            },
+          },
+          () => ({
+            headers: {
+              ":message-type": { type: "string", value: "event" },
+              ":event-type": { type: "string", value: "headersAndImplicitPayload" },
+              ":content-type": { type: "string", value: "application/cbor" },
+              longHeader: { type: "integer", value: 1 },
+            },
+            body: cbor.serialize({ payload: "p" }),
+          })
+        ),
+      });
+
+      const events = [];
+      for await (const event of await serde.deserializeEventStream({
+        response,
+        responseSchema: NormalizedSchema.of(containerSchema),
+      })) {
+        events.push(event);
+      }
+
+      expect(events).toEqual([{ headersAndImplicitPayload: { longHeader: 1, payload: "p" } }]);
+    });
+  });
 });

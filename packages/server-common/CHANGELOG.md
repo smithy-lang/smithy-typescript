@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.6.1
+
+### Patch Changes
+
+- 8268725: Accept the event stream media type in the Content-Type and Accept headers of RPC event stream operations.
+- e10d95a: Reject fractional integer inputs and values outside server enum sets. Return standard validation messages with JSON-pointer paths and field details.
+- 24a09f3: Return SerializationException (HTTP 400) for explicit null operation input bodies in REST and RPC server protocols.
+- Updated dependencies [2465df6]
+- Updated dependencies [8268725]
+- Updated dependencies [8cd8713]
+  - @smithy/core@3.42.1
+
 ## 0.6.0
 
 ### Minor Changes

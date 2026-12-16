@@ -9,7 +9,17 @@ import {
   ComplexError,
   ComplexError$,
   ComplexNestedErrorData$,
+  DefaultDiscriminatedShape$,
   Defaults$,
+  DiscriminatedCircle$,
+  DiscriminatedFrame$,
+  DiscriminatedLabel$,
+  DiscriminatedLabeled$,
+  DiscriminatedRectangle$,
+  DiscriminatedShape$,
+  DiscriminatedUnionOperation$,
+  DiscriminatedUnionOperationCommand,
+  DiscriminatedUnionStructure$,
   EmptyInputOutput$,
   EmptyInputOutputCommand,
   EmptyStructure$,
@@ -75,6 +85,8 @@ assert(typeof BigDecimalOperationCommand === "function");
 assert(typeof BigDecimalOperation$ === "object");
 assert(typeof BigIntegerOperationCommand === "function");
 assert(typeof BigIntegerOperation$ === "object");
+assert(typeof DiscriminatedUnionOperationCommand === "function");
+assert(typeof DiscriminatedUnionOperation$ === "object");
 assert(typeof EmptyInputOutputCommand === "function");
 assert(typeof EmptyInputOutput$ === "object");
 assert(typeof FractionalSecondsCommand === "function");
@@ -107,7 +119,15 @@ assert(typeof BigDecimalStructure$ === "object");
 assert(typeof BigIntegerStructure$ === "object");
 assert(typeof ClientOptionalDefaults$ === "object");
 assert(typeof ComplexNestedErrorData$ === "object");
+assert(typeof DefaultDiscriminatedShape$ === "object");
 assert(typeof Defaults$ === "object");
+assert(typeof DiscriminatedCircle$ === "object");
+assert(typeof DiscriminatedFrame$ === "object");
+assert(typeof DiscriminatedLabel$ === "object");
+assert(typeof DiscriminatedLabeled$ === "object");
+assert(typeof DiscriminatedRectangle$ === "object");
+assert(typeof DiscriminatedShape$ === "object");
+assert(typeof DiscriminatedUnionStructure$ === "object");
 assert(typeof EmptyStructure$ === "object");
 assert(typeof FractionalSecondsOutput$ === "object");
 assert(typeof GreetingWithErrorsOutput$ === "object");

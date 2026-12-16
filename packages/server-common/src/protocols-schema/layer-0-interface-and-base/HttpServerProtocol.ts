@@ -18,6 +18,8 @@ import { ServiceException } from "../../validation/errors";
 import { NotAcceptableException, UnsupportedMediaTypeException } from "../../validation/errors";
 import { acceptMatches } from "../../validation/accept";
 
+const EVENT_STREAM_CONTENT_TYPE = "application/vnd.amazon.eventstream";
+
 /**
  * @internal
  */
@@ -124,6 +126,7 @@ export abstract class HttpServerProtocol
     const errorBody = {
       __type: error.name,
       message: (error as any).message ?? error.name,
+      ...(error.name === "ValidationException" && error.fieldList ? { fieldList: error.fieldList } : {}),
     };
 
     this.serializer.write(15 as any, errorBody);
@@ -149,9 +152,13 @@ export abstract class HttpServerProtocol
   /**
    * Validates the Content-Type header matches this protocol's expected content type.
    */
-  protected validateContentType(request: IHttpRequest): void {
+  protected validateContentType(request: IHttpRequest, allowEventStream = false): void {
     const contentType = this.getHeaderValue(request, "content-type");
-    if (contentType !== undefined && contentType !== this.getDefaultContentType()) {
+    if (
+      contentType !== undefined &&
+      contentType !== this.getDefaultContentType() &&
+      !(allowEventStream && contentType === EVENT_STREAM_CONTENT_TYPE)
+    ) {
       throw new UnsupportedMediaTypeException();
     }
   }
@@ -159,9 +166,13 @@ export abstract class HttpServerProtocol
   /**
    * Validates the Accept header is compatible with this protocol's response content type.
    */
-  protected validateAccept(request: IHttpRequest): void {
+  protected validateAccept(request: IHttpRequest, allowEventStream = false): void {
     const accept = this.getHeaderValue(request, "accept");
-    if (accept !== undefined && !acceptMatches(accept, this.getDefaultContentType())) {
+    if (
+      accept !== undefined &&
+      !acceptMatches(accept, this.getDefaultContentType()) &&
+      !(allowEventStream && acceptMatches(accept, EVENT_STREAM_CONTENT_TYPE))
+    ) {
       throw new NotAcceptableException();
     }
   }

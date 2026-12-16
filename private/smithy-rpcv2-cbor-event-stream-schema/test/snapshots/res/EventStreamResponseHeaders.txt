@@ -1,0 +1,104 @@
+======================== minimal response ========================
+[status] 200
+  
+smithy-protocol: rpc-v2-cbor
+content-type: application/cbor
+
+[async_iterable (Readable)]
+
+[chunk (event-stream object view)]
+  [total-size] 92 [header-size] 75 [prelude-crc] 2043635131
+:event-type: headerEvent
+:message-type: event
+:content-type: text/plain
+
+[unrecognized format as base64]
+77+9
+
+[message-crc] 563496567
+============================================================
+
+[chunk (b64)]
+Cg==
+
+
+
+--- [output object] ---
+{
+  events: async_it[
+    {
+      headerEvent: {
+        body: "�"
+      }
+    }
+  ],
+  $metadata: {
+    httpStatusCode: (number) 200,
+    requestId: (undefined),
+    extendedRequestId: (undefined),
+    cfId: (undefined),
+    attempts: (number) 1,
+    totalRetryDelay: (number) 0
+  }
+}
+
+======================== w/ optional fields ========================
+[status] 200
+  
+smithy-protocol: rpc-v2-cbor
+content-type: application/cbor
+
+[async_iterable (Readable)]
+
+[chunk (event-stream object view)]
+  [total-size] 258 [header-size] 233 [prelude-crc] 224920944
+:event-type: headerEvent
+:message-type: event
+:content-type: text/plain
+stringHeader: __stringHeader__
+integerHeader: 0 (integer)
+booleanHeader: false (boolean)
+byteHeader: 0 (integer)
+shortHeader: 0 (integer)
+longHeader: 0 (integer)
+timestampHeader: Fri, Dec 31, 1999, 20:59:59 Pacific Standard Time (timestamp)
+blobHeader: 1,0,0,1 (binary)
+
+[text]
+h__body__
+
+[message-crc] 425300964
+============================================================
+
+[chunk (b64)]
+Cg==
+
+
+
+--- [output object] ---
+{
+  events: async_it[
+    {
+      headerEvent: {
+        stringHeader: "__stringHeader__",
+        integerHeader: (number) 0,
+        booleanHeader: (boolean) false,
+        byteHeader: (number) 0,
+        shortHeader: (number) 0,
+        longHeader: (number) 0,
+        timestampHeader: (Date) Fri, Dec 31, 1999, 20:59:59 Pacific Standard Time,
+        blobHeader: (Uint8Array) bytes[1, 0, 0, 1],
+        body: "h__body__"
+      }
+    }
+  ],
+  $metadata: {
+    httpStatusCode: (number) 200,
+    requestId: (undefined),
+    extendedRequestId: (undefined),
+    cfId: (undefined),
+    attempts: (number) 1,
+    totalRetryDelay: (number) 0
+  }
+}
+

@@ -22,9 +22,12 @@ export class Crc32Js implements Checksum {
   private checksum = ONES;
 
   public update(data: Uint8Array): void {
+    // Accumulate in a local: reading and writing this.checksum on every byte is ~2.6x slower in V8.
+    let checksum = this.checksum;
     for (let i = 0; i < data.length; ++i) {
-      this.checksum = (this.checksum >>> 8) ^ CRC32_TABLE[(this.checksum ^ data[i]) & 0xff /* 0b1111_1111 */];
+      checksum = (checksum >>> 8) ^ CRC32_TABLE[(checksum ^ data[i]) & 0xff /* 0b1111_1111 */];
     }
+    this.checksum = checksum;
   }
 
   /**

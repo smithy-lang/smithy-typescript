@@ -14,7 +14,7 @@ import type {
   StaticOperationSchema,
 } from "@smithy/types";
 
-import { ServiceException } from "../../validation/errors";
+import { ServiceException, type SchemaFrameworkException } from "../../validation/errors";
 import { resolveErrorStatusCode } from "../error-status";
 import { RestServerProtocol } from "../layer-1-abstracts/RestServerProtocol";
 
@@ -70,6 +70,21 @@ export class AwsRestJsonServerProtocol extends RestServerProtocol {
     super.setSerdeContext(serdeContext);
     this.codec.setSerdeContext(serdeContext);
     this.stringDeserializer.setSerdeContext(serdeContext);
+  }
+
+  protected override serializeFrameworkException(error: SchemaFrameworkException): IHttpResponse {
+    if (error.name !== "ValidationException") {
+      return super.serializeFrameworkException(error);
+    }
+    this.serializer.write(15 satisfies DocumentSchema, {
+      message: error.message ?? error.name,
+      ...(error.fieldList ? { fieldList: error.fieldList } : {}),
+    });
+    return new HttpResponse({
+      statusCode: error.statusCode,
+      headers: { "content-type": this.getDefaultContentType(), "x-amzn-errortype": error.name },
+      body: this.serializer.flush(),
+    });
   }
 
   /**
