@@ -5,11 +5,16 @@
 package software.amazon.smithy.typescript.codegen.knowledge;
 
 import java.util.HashMap;
+import java.util.Iterator;
 import java.util.Map;
+import java.util.Set;
+import java.util.function.Predicate;
 import software.amazon.smithy.model.Model;
 import software.amazon.smithy.model.knowledge.KnowledgeIndex;
-import software.amazon.smithy.model.selector.Selector;
-import software.amazon.smithy.model.shapes.MemberShape;
+import software.amazon.smithy.model.knowledge.NeighborProviderIndex;
+import software.amazon.smithy.model.neighbor.Relationship;
+import software.amazon.smithy.model.neighbor.RelationshipDirection;
+import software.amazon.smithy.model.neighbor.Walker;
 import software.amazon.smithy.model.shapes.Shape;
 import software.amazon.smithy.model.shapes.ShapeId;
 import software.amazon.smithy.model.shapes.ToShapeId;
@@ -18,7 +23,7 @@ import software.amazon.smithy.model.traits.JsonNameTrait;
 import software.amazon.smithy.model.traits.MediaTypeTrait;
 import software.amazon.smithy.model.traits.SparseTrait;
 import software.amazon.smithy.model.traits.StreamingTrait;
-import software.amazon.smithy.utils.MapUtils;
+import software.amazon.smithy.utils.SetUtils;
 
 /**
  * Index of ShapeIds to a boolean indicating whether a shape's serde function
@@ -28,23 +33,22 @@ import software.amazon.smithy.utils.MapUtils;
  */
 public class SerdeElisionIndex implements KnowledgeIndex {
 
+    private static final Predicate<Relationship> ONLY_DIRECTED =
+        r -> r.getRelationshipType().getDirection() == RelationshipDirection.DIRECTED;
+
     private final Map<ShapeId, Boolean> elisionBinding = new HashMap<>();
-    private final Map<String, ShapeId> mutatingTraits = MapUtils.of(
-        "jsonName",
+    private final Set<ShapeId> mutatingTraits = SetUtils.of(
         JsonNameTrait.ID,
-        "streaming",
         StreamingTrait.ID,
-        "mediaType",
         MediaTypeTrait.ID,
-        "sparse",
         SparseTrait.ID,
-        "idempotencyToken",
         IdempotencyTokenTrait.ID
     );
 
     public SerdeElisionIndex(Model model) {
+        Walker walker = new Walker(NeighborProviderIndex.of(model).getProvider());
         for (Shape shape : model.toSet()) {
-            elisionBinding.put(shape.toShapeId(), canBeElided(shape, model));
+            elisionBinding.put(shape.toShapeId(), canBeElided(shape, model, walker));
         }
     }
 
@@ -56,26 +60,26 @@ public class SerdeElisionIndex implements KnowledgeIndex {
         return elisionBinding.getOrDefault(id.toShapeId(), false);
     }
 
-    private boolean canBeElided(Shape shape, Model model) {
+    private boolean canBeElided(Shape shape, Model model, Walker walker) {
         if (hasIncompatibleTypes(shape, model, 0)) {
             return false;
         }
-        return !hasMutatingTraits(shape, model);
+        return !hasMutatingTraits(shape, walker);
     }
 
-    private boolean hasMutatingTraits(Shape shape, Model model) {
-        for (var entry : mutatingTraits.entrySet()) {
-            if (shape.hasTrait(entry.getValue())) {
-                return true;
-            }
-            if (shape instanceof MemberShape memberShape) {
-                if (model.expectShape(memberShape.getTarget()).hasTrait(entry.getValue())) {
+    /**
+     * Checks the shape and every shape reachable from it through directed
+     * relationships (for example member targets), without walking back up
+     * from members to their containers.
+     */
+    private boolean hasMutatingTraits(Shape shape, Walker walker) {
+        Iterator<Shape> closure = walker.iterateShapes(shape, ONLY_DIRECTED);
+        while (closure.hasNext()) {
+            Shape reachable = closure.next();
+            for (ShapeId trait : mutatingTraits) {
+                if (reachable.hasTrait(trait)) {
                     return true;
                 }
-            }
-            Selector selector = Selector.parse("[id = '" + shape.getId() + "']" + " ~> [trait|" + entry.getKey() + "]");
-            if (!selector.select(model).isEmpty()) {
-                return true;
             }
         }
         return false;

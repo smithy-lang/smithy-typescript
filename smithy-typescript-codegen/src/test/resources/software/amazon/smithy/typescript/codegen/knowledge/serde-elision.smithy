@@ -177,6 +177,13 @@ structure JsonNameStructure {
     foo: A
 }
 
+structure JsonNameSibling {
+    @jsonName("foo")
+    foo: A
+
+    bar: A
+}
+
 structure NestedEventStream {
     eventStream: EventStreamUnion
 }
