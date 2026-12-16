@@ -1,3 +1,4 @@
+import { once } from "node:events";
 import http, { type Server as HttpServer } from "node:http";
 import https, { type Server as HttpsServer } from "node:https";
 import type { AddressInfo, Socket } from "node:net";
@@ -45,8 +46,11 @@ vi.mock("https", async () => {
 
 describe("http", () => {
   let mockHttpServer: HttpServer;
-  beforeAll(() => {
-    mockHttpServer = createMockHttpServer().listen(54321);
+  beforeAll(async () => {
+    mockHttpServer = createMockHttpServer();
+    const listening = once(mockHttpServer, "listening");
+    mockHttpServer.listen(0);
+    await listening;
   });
 
   afterEach(() => {
@@ -54,8 +58,11 @@ describe("http", () => {
     mockHttpServer.removeAllListeners("checkContinue");
   });
 
-  afterAll(() => {
+  afterAll(async () => {
+    const closed = once(mockHttpServer, "close");
     mockHttpServer.close();
+    mockHttpServer.closeAllConnections();
+    await closed;
   });
 
   it("has metadata", () => {
@@ -277,15 +284,24 @@ describe("http", () => {
 });
 
 describe("https", () => {
-  const mockHttpsServer: HttpsServer = createMockHttpsServer().listen(54322);
+  let mockHttpsServer: HttpsServer;
+  beforeAll(async () => {
+    mockHttpsServer = createMockHttpsServer();
+    const listening = once(mockHttpsServer, "listening");
+    mockHttpsServer.listen(0);
+    await listening;
+  });
 
   afterEach(() => {
     mockHttpsServer.removeAllListeners("request");
     mockHttpsServer.removeAllListeners("checkContinue");
   });
 
-  afterAll(() => {
+  afterAll(async () => {
+    const closed = once(mockHttpsServer, "close");
     mockHttpsServer.close();
+    mockHttpsServer.closeAllConnections();
+    await closed;
   });
 
   it("rejects if the request encounters an error", async () => {
@@ -425,8 +441,11 @@ describe("configs", () => {
   let mockHttpServer: HttpServer;
   let request: HttpRequest;
 
-  beforeAll(() => {
-    mockHttpServer = createMockHttpServer().listen(54320);
+  beforeAll(async () => {
+    mockHttpServer = createMockHttpServer();
+    const listening = once(mockHttpServer, "listening");
+    mockHttpServer.listen(0);
+    await listening;
     request = new HttpRequest({
       hostname: "localhost",
       method: "GET",
@@ -442,8 +461,11 @@ describe("configs", () => {
     mockHttpServer.removeAllListeners("checkContinue");
   });
 
-  afterAll(() => {
+  afterAll(async () => {
+    const closed = once(mockHttpServer, "close");
     mockHttpServer.close();
+    mockHttpServer.closeAllConnections();
+    await closed;
   });
 
   it("put HttpClientConfig", async () => {
