@@ -1,3 +1,4 @@
+import { toUtf8 } from "@smithy/core/serde";
 import { NormalizedSchema, translateTraits } from "@smithy/core/schema";
 import { collectBody, type FromStringShapeDeserializer, HttpResponse } from "@smithy/core/protocols";
 import type {
@@ -172,9 +173,15 @@ export abstract class RestServerProtocol extends HttpServerProtocol {
           }
         } else if (memberSchema.isBlobSchema()) {
           callerInput[memberName] = await collectBody(request.body, context);
+        } else if (memberSchema.isStringSchema()) {
+          const bytes = await collectBody(request.body, context);
+          if (bytes.byteLength > 0) {
+            callerInput[memberName] = (context.utf8Encoder ?? toUtf8)(bytes);
+          }
         } else {
           const bytes = await collectBody(request.body, context);
           if (bytes.byteLength > 0) {
+            this.checkRequestBody(bytes);
             callerInput[memberName] = await this.deserializer.read(memberSchema, bytes);
           }
         }
@@ -205,6 +212,7 @@ export abstract class RestServerProtocol extends HttpServerProtocol {
       if (nonBoundMembers.length > 0) {
         const bytes = await collectBody(request.body, context);
         if (bytes.byteLength > 0) {
+          this.checkRequestBody(bytes);
           const bodyData = await this.deserializer.read(ns, bytes);
           if (bodyData == null) {
             throw new SerializationException();

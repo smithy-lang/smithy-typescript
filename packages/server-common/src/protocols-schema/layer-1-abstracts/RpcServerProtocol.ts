@@ -59,6 +59,7 @@ export abstract class RpcServerProtocol extends HttpServerProtocol {
       return {} as Input;
     }
 
+    this.checkRequestBody(bytes);
     const input = await this.deserializer.read(ns, bytes);
     if (input == null) {
       throw new SerializationException();

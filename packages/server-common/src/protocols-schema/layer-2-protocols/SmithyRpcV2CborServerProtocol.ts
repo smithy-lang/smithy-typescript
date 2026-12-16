@@ -1,4 +1,3 @@
-import { CborCodec } from "@smithy/core/cbor";
 import { hasOwn } from "@smithy/core/serde";
 import type {
   HttpRequest as IHttpRequest,
@@ -6,6 +5,8 @@ import type {
   Logger,
   StaticOperationSchema,
 } from "@smithy/types";
+import { CborServerCodec } from "../CborServerCodec";
+import type { HttpServerProtocolOptions } from "../layer-0-interface-and-base/HttpServerProtocol";
 import { RpcServerProtocol } from "../layer-1-abstracts/RpcServerProtocol";
 import { SerializationException } from "../../validation/errors";
 
@@ -20,11 +21,11 @@ const RPC_ROUTE = /\/service\/[^/]+\/operation\/([^/?]+)/;
  * @public
  */
 export class SmithyRpcV2CborServerProtocol extends RpcServerProtocol {
-  private codec = new CborCodec();
+  private codec = new CborServerCodec(this.maxNestingDepth);
   protected serializer = this.codec.createSerializer();
   protected deserializer = this.codec.createDeserializer();
 
-  public constructor(options: { defaultNamespace: string }) {
+  public constructor(options: HttpServerProtocolOptions) {
     super(options);
   }
 
