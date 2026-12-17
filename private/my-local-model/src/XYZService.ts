@@ -29,6 +29,11 @@ import {
   HttpLabelCommandCommand,
 } from "./commands/HttpLabelCommandCommand";
 import {
+  type ListFacetsCommandInput,
+  type ListFacetsCommandOutput,
+  ListFacetsCommand,
+} from "./commands/ListFacetsCommand";
+import {
   type PublishEventsCommandInput,
   type PublishEventsCommandOutput,
   PublishEventsCommand,
@@ -57,6 +62,7 @@ import type { HaltError } from "./models/errors";
 import type { XYZServiceSyntheticServiceException } from "./models/XYZServiceSyntheticServiceException";
 import { paginatecamelCaseOperation as paginateCamelCaseOperation } from "./pagination/camelCaseOperationPaginator";
 import { paginateGetNumbers } from "./pagination/GetNumbersPaginator";
+import { paginateListFacets } from "./pagination/ListFacetsPaginator";
 import { waitUntilNumbersAligned } from "./waiters/waitForNumbersAligned";
 import { waitUntilNumbersMisaligned } from "./waiters/waitForNumbersMisaligned";
 import { waitUntilNumbersWhatDoTheyDoAnyway } from "./waiters/waitForNumbersWhatDoTheyDoAnyway";
@@ -67,6 +73,7 @@ const commands = {
   CamelCaseOperationCommand,
   GetNumbersCommand,
   HostPrefixOperationCommand,
+  ListFacetsCommand,
   PublishEventsCommand,
   SubscribeToEventsCommand,
   TradeEventStreamCommand,
@@ -76,6 +83,7 @@ const commands = {
 const paginators = {
   paginateCamelCaseOperation,
   paginateGetNumbers,
+  paginateListFacets,
 };
 const waiters = {
   waitUntilNumbersAligned,
@@ -159,6 +167,24 @@ export interface XYZService {
     args: HostPrefixOperationCommandInput,
     options: XYZServiceRequestOptions,
     cb: (err: any, data?: HostPrefixOperationCommandOutput) => void
+  ): void;
+
+  /**
+   * @see {@link ListFacetsCommand}
+   */
+  listFacets(): Promise<ListFacetsCommandOutput>;
+  listFacets(
+    args: ListFacetsCommandInput,
+    options?: XYZServiceRequestOptions
+  ): Promise<ListFacetsCommandOutput>;
+  listFacets(
+    args: ListFacetsCommandInput,
+    cb: (err: any, data?: ListFacetsCommandOutput) => void
+  ): void;
+  listFacets(
+    args: ListFacetsCommandInput,
+    options: XYZServiceRequestOptions,
+    cb: (err: any, data?: ListFacetsCommandOutput) => void
   ): void;
 
   /**
@@ -272,6 +298,17 @@ export interface XYZService {
     args?: GetNumbersCommandInput,
     paginationConfig?: Omit<PaginationConfiguration, "client">
   ): Paginator<GetNumbersCommandOutput>;
+
+  /**
+   * @see {@link ListFacetsCommand}
+   * @param args - command input.
+   * @param paginationConfig - optional pagination config.
+   * @returns AsyncIterable of {@link ListFacetsCommandOutput}.
+   */
+  paginateListFacets(
+    args?: ListFacetsCommandInput,
+    paginationConfig?: Omit<PaginationConfiguration, "client">
+  ): Paginator<ListFacetsCommandOutput>;
 
   /**
    * @see {@link GetNumbersCommand}

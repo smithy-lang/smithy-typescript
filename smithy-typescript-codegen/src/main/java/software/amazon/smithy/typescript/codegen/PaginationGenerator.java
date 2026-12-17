@@ -5,6 +5,7 @@
 package software.amazon.smithy.typescript.codegen;
 
 import java.nio.file.Paths;
+import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import java.util.TreeSet;
@@ -16,9 +17,12 @@ import software.amazon.smithy.model.Model;
 import software.amazon.smithy.model.knowledge.PaginatedIndex;
 import software.amazon.smithy.model.knowledge.PaginationInfo;
 import software.amazon.smithy.model.knowledge.TopDownIndex;
+import software.amazon.smithy.model.shapes.CollectionShape;
+import software.amazon.smithy.model.shapes.MapShape;
 import software.amazon.smithy.model.shapes.MemberShape;
 import software.amazon.smithy.model.shapes.OperationShape;
 import software.amazon.smithy.model.shapes.ServiceShape;
+import software.amazon.smithy.model.shapes.Shape;
 import software.amazon.smithy.model.traits.PaginatedTrait;
 import software.amazon.smithy.utils.SmithyInternalApi;
 
@@ -32,6 +36,8 @@ final class PaginationGenerator implements Runnable {
         "Interfaces.ts"
     ).toString();
 
+    private final Model model;
+    private final SymbolProvider symbolProvider;
     private final TypeScriptWriter writer;
     private final String aggregatedClientName;
     private final PaginationInfo paginatedInfo;
@@ -52,6 +58,8 @@ final class PaginationGenerator implements Runnable {
         TypeScriptWriter writer,
         String aggregatedClientName
     ) {
+        this.model = model;
+        this.symbolProvider = symbolProvider;
         this.writer = writer;
         this.aggregatedClientName = aggregatedClientName;
 
@@ -104,6 +112,7 @@ final class PaginationGenerator implements Runnable {
         );
 
         writePager();
+        writeItemsPager();
     }
 
     static String getOutputFileLocation(OperationShape operation) {
@@ -195,6 +204,55 @@ final class PaginationGenerator implements Runnable {
                   ${inputType:L},
                   ${outputType:L}
                 >(${serviceTypeName:L}, ${operationName:L}, ${inputToken:S}, ${outputToken:S}, ${pageSizeMember:S});
+                """
+            )
+            .popState();
+    }
+
+    private void writeItemsPager() {
+        List<MemberShape> itemsPath = paginatedInfo.getItemsMemberPath();
+        if (itemsPath.isEmpty()) {
+            return;
+        }
+        StringBuilder accessor = new StringBuilder(outputSymbol.getName());
+        for (MemberShape member : itemsPath) {
+            accessor.insert(0, "NonNullable<").append("[\"").append(member.getMemberName()).append("\"]>");
+        }
+        MemberShape last = itemsPath.get(itemsPath.size() - 1);
+        Shape target = model.expectShape(last.getTarget());
+        String itemType;
+        if (target instanceof CollectionShape) {
+            itemType = accessor + "[number]";
+        } else if (target instanceof MapShape map) {
+            String key = writer.format("$T", symbolProvider.toSymbol(map.getKey()));
+            itemType = "[" + key + ", Exclude<" + accessor + "[" + key + "], undefined>]";
+        } else {
+            throw new CodegenException(
+                "Paginated items member " + last.getId() + " must target a list or map, found " + target.getType()
+            );
+        }
+
+        writer.addImport("createItemsPaginator", null, TypeScriptDependency.SMITHY_CORE);
+        writer.writeDocs("@public");
+        writer
+            .pushState()
+            .putContext("operation", operationName)
+            .putContext("inputType", inputSymbol.getName())
+            .putContext("paginationType", paginationType)
+            .putContext("itemType", itemType)
+            .putContext("aggClient", aggregatedClientName)
+            .putContext("itemsPath", paginatedInfo.getPaginatedTrait().getItems().get())
+            .write(
+                """
+                export const paginate${operation:L}Items: (
+                  config: ${aggClient:L}PaginationConfiguration,
+                  input: ${inputType:L},
+                  ...rest: any[]
+                ) => Paginator<${itemType:L}> = createItemsPaginator<
+                  ${paginationType:L},
+                  ${inputType:L},
+                  ${itemType:L}
+                >(paginate${operation:L}, ${itemsPath:S});
                 """
             )
             .popState();

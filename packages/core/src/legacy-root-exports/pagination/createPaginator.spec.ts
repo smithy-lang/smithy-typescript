@@ -1,7 +1,7 @@
 import type { PaginationConfiguration } from "@smithy/types";
 import { afterEach, describe, expect, test as it, vi } from "vitest";
 
-import { createPaginator } from "./createPaginator";
+import { createItemsPaginator, createPaginator } from "./createPaginator";
 
 describe(createPaginator.name, () => {
   class Client {
@@ -338,5 +338,91 @@ describe(createPaginator.name, () => {
     expect(client.send).toHaveBeenCalledTimes(5);
     expect(config.withCommand).toHaveBeenCalledTimes(5);
     expect(config.withCommand).toHaveBeenCalledWith(expect.any(CommandObjectToken));
+  });
+});
+
+describe(createItemsPaginator.name, () => {
+  const pagesOf = (...pages: any[]) =>
+    async function* () {
+      yield* pages;
+      return undefined;
+    };
+  const collect = async <T>(gen: AsyncGenerator<T>): Promise<T[]> => {
+    const out: T[] = [];
+    for await (const item of gen) {
+      out.push(item);
+    }
+    return out;
+  };
+
+  it("yields list elements across pages", async () => {
+    const paginate = createItemsPaginator(pagesOf({ items: [1, 2] }, { items: [3] }), "items");
+    expect(await collect(paginate({} as any, {}))).toEqual([1, 2, 3]);
+  });
+
+  it("resolves a nested path", async () => {
+    const paginate = createItemsPaginator(pagesOf({ a: { b: ["x"] } }, { a: { b: ["y", "z"] } }), "a.b");
+    expect(await collect(paginate({} as any, {}))).toEqual(["x", "y", "z"]);
+  });
+
+  it("skips pages with a missing, null or empty items member", async () => {
+    const paginate = createItemsPaginator(
+      pagesOf({ items: [1] }, {}, { items: null }, { items: [] }, { items: [2] }),
+      "items"
+    );
+    expect(await collect(paginate({} as any, {}))).toEqual([1, 2]);
+  });
+
+  it("yields [key, value] entries for a map", async () => {
+    const paginate = createItemsPaginator(pagesOf({ items: { a: 1, b: 2 } }, { items: { c: 3 } }), "items");
+    expect(await collect(paginate({} as any, {}))).toEqual([
+      ["a", 1],
+      ["b", 2],
+      ["c", 3],
+    ]);
+  });
+
+  it("passes config, input and extra args to the page paginator", async () => {
+    const inner = vi.fn(async function* () {
+      yield { items: [1] };
+    });
+    const paginate = createItemsPaginator(inner as any, "items");
+    await collect(paginate({ pageSize: 5 } as any, { x: 1 } as any, "extra"));
+    expect(inner).toHaveBeenCalledWith({ pageSize: 5 }, { x: 1 }, "extra");
+  });
+
+  it("stops requesting pages when the consumer breaks", async () => {
+    let fetched = 0;
+    const inner = async function* () {
+      while (true) {
+        fetched++;
+        yield { items: [fetched] };
+      }
+    };
+    const paginate = createItemsPaginator(inner as any, "items");
+    for await (const _ of paginate({} as any, {})) {
+      break;
+    }
+    expect(fetched).toBe(1);
+  });
+
+  it("works on top of createPaginator", async () => {
+    class ItemsClient {
+      private pages = 3;
+      async send() {
+        return --this.pages > 0 ? { items: [this.pages, this.pages], outToken: "T" } : { items: [0] };
+      }
+    }
+    class ItemsCommand {
+      public constructor(public input: any) {}
+    }
+    const pages = createPaginator<PaginationConfiguration, { inToken?: string }, { items: number[] }>(
+      ItemsClient,
+      ItemsCommand,
+      "inToken",
+      "outToken"
+    );
+    const paginate = createItemsPaginator<PaginationConfiguration, { inToken?: string }, number>(pages, "items");
+    expect(await collect(paginate({ client: new ItemsClient() as any }, {}))).toEqual([2, 2, 1, 1, 0]);
   });
 });
