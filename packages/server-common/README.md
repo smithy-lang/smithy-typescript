@@ -10,7 +10,7 @@ minor versions in the `0.x` range.
 This library provides the runtime components for Smithy schema-based server SDKs
 in TypeScript. It contains the `SchemaServiceHandler` request pipeline, protocol
 implementations (Smithy RPC v2 CBOR, AWS REST JSON, AWS JSON RPC), routing,
-input validation, interceptors, auth scheme support, and metrics integration.
+input validation, interceptors, auth scheme support, logging, and metrics integration.
 
 The remainder of this document walks through the end-to-end process of going from a Smithy model to a running schema-based server behind Amazon API Gateway.
 
@@ -681,9 +681,6 @@ const serviceHandler = createGreetingServiceHandler({
   handlers: {/* ... */},
   interceptors: [
     {
-      readBeforeExecution({ request }) {
-        console.log(`→ ${request.method} ${request.path}`);
-      },
       modifyBeforeValidation({ input, operation }) {
         // Normalize input before validation runs
         if (operation === "SayHello" && typeof (input as any).name === "string") {
@@ -694,9 +691,6 @@ const serviceHandler = createGreetingServiceHandler({
       modifyBeforeSerialization({ output, operation }) {
         // Add a computed field to every response
         return { ...(output as any), servedAt: new Date().toISOString() };
-      },
-      readAfterExecution({ operation, error }) {
-        if (error) console.error(`✗ ${operation}:`, error);
       },
     },
   ],
@@ -734,18 +728,61 @@ const serviceHandler = createGreetingServiceHandler({
 });
 ```
 
+### Logging
+
+Configure the service with a logger that implements `Logger` from `@smithy/types`.
+This is the same interface that Smithy clients use. It requires `debug`, `info`,
+`warn`, and `error` methods. The `trace` method is optional.
+
+The `logger` property is optional in service configuration, operation contexts, and interceptor hooks.
+The framework supplies the same logger to protocol routing, operation handlers,
+and all interceptor hooks. Operations can use `requestContext.logger?.warn(...)`.
+Interceptors can use `hook.logger?.warn(...)`.
+Each method accepts multiple arguments, as defined by `Logger`.
+
+The framework logs request exceptions at `error` level. Each record contains the
+exception and the operation name when available. Unknown-operation records omit
+the request path, headers, and payload.
+
+Metrics recording failures produce at most one `warn` record per request.
+Requests that no protocol accepts produce one `warn` record before the 400 response.
+Successful requests with working metrics produce no framework logs.
+Successful protocol selection and operation routing are silent.
+RPC JSON requests with invalid methods or paths produce `debug` diagnostics.
+When operation routing rejects a request, the protocol logs the reason at `debug` level.
+These diagnostics use fixed descriptions without including the request path or header values.
+
+```typescript
+const serviceHandler = createGreetingServiceHandler({
+  logger: console,
+  handlers: {
+    async SayHello(input) {
+      return { greeting: `Hello, ${input.name}!` };
+    },
+    async GetItem(input) {
+      return { itemId: input.itemId, name: "Example item" };
+    },
+  },
+});
+```
+
+If you omit `logger`, the framework supplies a `NoOpLogger` that discards messages.
+The configured logger controls output, log levels, and formatting.
+Applications can use the context logger for exceptions that they handle internally.
+Failures from exception and metrics log calls do not change the request outcome.
+
 ### Error Handling
 
 The `onError` callback lets you intercept errors before they are serialized:
 
 ```typescript
 const serviceHandler = createGreetingServiceHandler({
+  logger: console,
   protocols: [/* ... */],
   handlers: {/* ... */},
   onError(operation, error) {
-    // Log all errors
-    console.error(`[${operation}]`, error);
-    // Return undefined to use default error handling
+    // The framework logs the exception before this callback runs.
+    // Return undefined to use default error handling.
     return undefined;
   },
 });

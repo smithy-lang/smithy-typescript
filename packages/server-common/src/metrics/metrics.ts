@@ -12,21 +12,26 @@ import type { MetricsRecorder } from "@smithy/types";
  * Recording is strictly best-effort observability: a metrics backend that throws
  * (or is misconfigured) must never change the outcome of the request it is
  * observing, so any error from the callback is swallowed.
+ * An optional error callback reports recorder failures without failing the request.
  *
  * @internal
  */
 export const recordSafely = <Native>(
   recorder: MetricsRecorder<Native> | undefined,
-  fn: (recorder: MetricsRecorder<Native>) => void
+  fn: (recorder: MetricsRecorder<Native>) => void,
+  onError?: (error: unknown) => void
 ): void => {
   if (!recorder) {
     return;
   }
   try {
     fn(recorder);
-  } catch {
-    // Metrics are best-effort: a throwing or misconfigured recorder must never
-    // change the outcome of the request it is observing, so its error is swallowed.
+  } catch (error: unknown) {
+    try {
+      onError?.(error);
+    } catch {
+      // An error callback failure must not change the request outcome.
+    }
   }
 };
 
@@ -40,13 +45,14 @@ export const recordSafely = <Native>(
 export const recordTimed = async <T, Native>(
   recorder: MetricsRecorder<Native> | undefined,
   name: string,
-  fn: () => Promise<T>
+  fn: () => Promise<T>,
+  onError?: (error: unknown) => void
 ): Promise<T> => {
   const start = performance.now();
   try {
     return await fn();
   } finally {
-    recordSafely(recorder, (r) => r.addTime(name, performance.now() - start));
+    recordSafely(recorder, (r) => r.addTime(name, performance.now() - start), onError);
   }
 };
 
@@ -59,12 +65,13 @@ export const recordTimed = async <T, Native>(
 export const recordTimedSync = <T, Native>(
   recorder: MetricsRecorder<Native> | undefined,
   name: string,
-  fn: () => T
+  fn: () => T,
+  onError?: (error: unknown) => void
 ): T => {
   const start = performance.now();
   try {
     return fn();
   } finally {
-    recordSafely(recorder, (r) => r.addTime(name, performance.now() - start));
+    recordSafely(recorder, (r) => r.addTime(name, performance.now() - start), onError);
   }
 };

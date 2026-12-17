@@ -34,13 +34,10 @@ export class SmithyRpcV2CborServerProtocol extends RpcServerProtocol {
   }
 
   public override claim(request: IHttpRequest, logger?: Logger): boolean {
-    const logPrefix = `@smithy/server-common::SmithyRpcV2CborServerProtocol`;
     if (this.getHeaderValue(request, "smithy-protocol") !== "rpc-v2-cbor") {
-      logger?.debug?.(`${logPrefix}: smithy-protocol header not matched.`);
       return false;
     }
 
-    logger?.debug?.(`${logPrefix}: protocol claimed.`);
     return true;
   }
 
@@ -63,7 +60,9 @@ export class SmithyRpcV2CborServerProtocol extends RpcServerProtocol {
     }
 
     const operationName = hasOwn(operationSchemas, requestedOperation) ? requestedOperation : undefined;
-    logger?.debug?.(`${logPrefix}: routed ${operationName ? `operation ${operationName}` : "an unknown operation"}.`);
+    if (!operationName) {
+      logger?.debug?.(`${logPrefix}: routed an unknown operation.`);
+    }
     return operationName;
   }
 
