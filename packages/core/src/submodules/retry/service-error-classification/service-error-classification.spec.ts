@@ -10,6 +10,7 @@ import {
   TRANSIENT_ERROR_STATUS_CODES,
 } from "./constants";
 import {
+  isBrowserNetworkError,
   isClockSkewError,
   isCredentialsInvalidatedError,
   isNodeJsHttp2TransientError,
@@ -219,6 +220,32 @@ describe("isTransientError", () => {
     it("should still classify a standalone TimeoutError (not wrapped in an abort) as Transient", () => {
       checkForErrorType(isTransientError, { name: "TimeoutError" }, true);
     });
+  });
+});
+
+describe("isBrowserNetworkError", () => {
+  [
+    "Failed to fetch",
+    "NetworkError when attempting to fetch resource.",
+    "The Internet connection appears to be offline",
+    "Load failed",
+    "Network request failed",
+  ].forEach((message) => {
+    it(`should declare a TypeError with the message "${message}" to be a browser network error`, () => {
+      expect(isBrowserNetworkError(new TypeError(message) as SdkError)).toBe(true);
+    });
+  });
+
+  it("should not declare a non-TypeError with a browser network error message to be a browser network error", () => {
+    expect(isBrowserNetworkError(new Error("NetworkError when attempting to fetch resource.") as SdkError)).toBe(false);
+  });
+
+  it("should not declare a TypeError with an unrelated message to be a browser network error", () => {
+    expect(isBrowserNetworkError(new TypeError("Cannot read properties of undefined") as SdkError)).toBe(false);
+  });
+
+  it("should declare the Firefox fetch error to be a Transient error (issue #2446)", () => {
+    expect(isTransientError(new TypeError("NetworkError when attempting to fetch resource.") as SdkError)).toBe(true);
   });
 });
 
