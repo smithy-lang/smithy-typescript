@@ -146,4 +146,13 @@ public class SerdeElisionIndexTest {
         assertFalse(index.mayElide(model.getShape(ShapeId.from("foo.bar#NestedIdempotencyToken")).get()));
         assertFalse(index.mayElide(model.getShape(ShapeId.from("foo.bar#IdempotencyTokenStructure")).get()));
     }
+
+    @Test
+    public void mutatingTraitsDoNotAffectSiblingMembers() {
+        SerdeElisionIndex index = SerdeElisionIndex.of(model);
+
+        assertFalse(index.mayElide(model.getShape(ShapeId.from("foo.bar#JsonNameSibling")).get()));
+        assertFalse(index.mayElide(model.getShape(ShapeId.from("foo.bar#JsonNameSibling$foo")).get()));
+        assertTrue(index.mayElide(model.getShape(ShapeId.from("foo.bar#JsonNameSibling$bar")).get()));
+    }
 }
