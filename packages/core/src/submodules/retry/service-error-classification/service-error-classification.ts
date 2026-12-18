@@ -45,7 +45,11 @@ export const isBrowserNetworkError = (error: SdkError) => {
     return false;
   }
 
-  return errorMessages.has(error.message);
+  return (
+    errorMessages.has(error.message) ||
+    // Firefox ends its message with a period: "NetworkError when attempting to fetch resource."
+    error.message.startsWith("NetworkError when attempting to fetch resource")
+  );
 };
 
 export const isThrottlingError = (error: SdkError) =>
