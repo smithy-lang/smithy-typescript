@@ -10,6 +10,7 @@ import java.util.TreeSet;
 import software.amazon.smithy.codegen.core.Symbol;
 import software.amazon.smithy.codegen.core.SymbolProvider;
 import software.amazon.smithy.model.Model;
+import software.amazon.smithy.model.knowledge.PaginatedIndex;
 import software.amazon.smithy.model.knowledge.TopDownIndex;
 import software.amazon.smithy.model.shapes.MemberShape;
 import software.amazon.smithy.model.shapes.OperationShape;
@@ -200,7 +201,6 @@ final class ServiceAggregatedClientGenerator implements Runnable {
                     Symbol input = operationSymbol.expectProperty("inputType", Symbol.class);
                     Symbol output = operationSymbol.expectProperty("outputType", Symbol.class);
 
-                    writer.addTypeImport("Paginator", null, TypeScriptDependency.SMITHY_TYPES);
                     writer.addTypeImport("PaginationConfiguration", null, TypeScriptDependency.SMITHY_TYPES);
 
                     boolean inputOptional = model
@@ -217,18 +217,32 @@ final class ServiceAggregatedClientGenerator implements Runnable {
                         @param paginationConfig - optional pagination config.
                         @returns AsyncIterable of {@link %s}.""".formatted(operationSymbol.getName(), output.getName())
                     );
+                    String outputName = writer.format("$T", output);
+                    String returnType = PaginatedIndex.of(model)
+                        .getPaginationInfo(service, operation)
+                        .flatMap(
+                            info -> PaginationGenerator.getItemType(model, info, symbolProvider, writer, outputName)
+                        )
+                        .map(itemType -> {
+                            writer.addTypeImport("ItemsPaginator", null, TypeScriptDependency.SMITHY_TYPES);
+                            return "ItemsPaginator<" + outputName + ", " + itemType + ">";
+                        })
+                        .orElseGet(() -> {
+                            writer.addTypeImport("Paginator", null, TypeScriptDependency.SMITHY_TYPES);
+                            return "Paginator<" + outputName + ">";
+                        });
                     writer.write(
                         """
                         $1L(
-                          args$5L: $2T,
+                          args$4L: $2T,
                           paginationConfig?: Omit<$3L, "client">
-                        ): Paginator<$4T>;
+                        ): $5L;
                         """,
                         paginatorLocalName,
                         input,
                         "PaginationConfiguration",
-                        output,
-                        inputOptionality
+                        inputOptionality,
+                        returnType
                     );
                 }
             }
