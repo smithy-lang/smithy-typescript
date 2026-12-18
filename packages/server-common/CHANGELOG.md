@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.7.0
+
+### Minor Changes
+
+- d52f0dd: Expose the configured service logger as an optional property in operation contexts and schema interceptor hooks. Log request exceptions at error level and warn once per request for metrics recording failures. Warn when no protocol accepts a request. Retain rejection diagnostics and keep successful requests with working metrics silent.
+
+### Patch Changes
+
+- 271e771: Accept Content-Type parameters, surrounding whitespace, and case differences in server protocol media types.
+- 33dc2e1: Limit deserialized JSON and CBOR server request documents to 1000 nesting levels by default. Add a maxNestingDepth server protocol option. Validate JSON and CBOR before decoding, including unmodeled members and event documents. Use a server-specific CBOR codec and preserve the existing client codecs and raw payloads. Reject null deserialized operation inputs and structural event documents with SerializationException while preserving null REST document payloads.
+- Updated dependencies [df99563]
+  - @smithy/core@3.43.3
+
 ## 0.6.1
 
 ### Patch Changes
