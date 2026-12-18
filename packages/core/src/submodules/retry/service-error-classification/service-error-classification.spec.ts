@@ -227,7 +227,6 @@ describe("isBrowserNetworkError", () => {
   [
     "Failed to fetch",
     "NetworkError when attempting to fetch resource.",
-    "NetworkError when attempting to fetch resource",
     "The Internet connection appears to be offline",
     "Load failed",
     "Network request failed",

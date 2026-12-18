@@ -33,7 +33,7 @@ export const isCredentialsInvalidatedError = (error: SdkError) => error.$metadat
 export const isBrowserNetworkError = (error: SdkError) => {
   const errorMessages = new Set([
     "Failed to fetch", // Chrome
-    "NetworkError when attempting to fetch resource", // Firefox
+    "NetworkError when attempting to fetch resource.", // Firefox
     "The Internet connection appears to be offline", // Safari 16
     "Load failed", // Safari 17+
     "Network request failed", // `cross-fetch`
@@ -45,11 +45,7 @@ export const isBrowserNetworkError = (error: SdkError) => {
     return false;
   }
 
-  return (
-    errorMessages.has(error.message) ||
-    // Firefox ends its message with a period: "NetworkError when attempting to fetch resource."
-    error.message.startsWith("NetworkError when attempting to fetch resource")
-  );
+  return errorMessages.has(error.message);
 };
 
 export const isThrottlingError = (error: SdkError) =>
