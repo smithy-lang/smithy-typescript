@@ -9,7 +9,7 @@ import {
 } from "@smithy/smithy-rpcv2-cbor-schema";
 import { requireRequestsFrom } from "@smithy/util-test/src";
 import { describe, expect, test as it } from "vitest";
-import { GetNumbersCommand, XYZService, type GetNumbersCommandOutput } from "xyz-schema";
+import { GetNumbersCommand, paginateGetNumbers, XYZService, type GetNumbersCommandOutput } from "xyz-schema";
 
 import { NumericValue } from "./submodules/serde";
 
@@ -200,5 +200,48 @@ describe("types", () => {
   it("empty input may be instantiated without parameters", () => {
     new EmptyInputOutputCommand();
     new SimpleScalarPropertiesCommand();
+  });
+});
+
+describe("paginator items()", () => {
+  it("flattens items across pages", async () => {
+    const xyz = new XYZService({ endpoint: "https://localhost", apiKey: async () => ({ apiKey: "test-key" }) });
+    const testHandler = requireRequestsFrom(xyz).toMatch({ hostname: /^localhost$/ });
+    const page = (body: GetNumbersCommandOutput) =>
+      new HttpResponse({
+        headers: { "smithy-protocol": "rpc-v2-cbor" },
+        statusCode: 200,
+        body: cbor.serialize(body),
+      });
+    testHandler.respondWith(
+      page({ numbers: [1, 2], nextToken: "t1" } as GetNumbersCommandOutput),
+      page({ nextToken: "t2" } as GetNumbersCommandOutput),
+      page({ numbers: [3] } as GetNumbersCommandOutput)
+    );
+
+    const items: number[] = [];
+    for await (const n of paginateGetNumbers({ client: xyz }, {}).items()) {
+      items.push(n);
+    }
+    expect(items).toEqual([1, 2, 3]);
+  });
+
+  it("works from the aggregated client", async () => {
+    const xyz = new XYZService({ endpoint: "https://localhost", apiKey: async () => ({ apiKey: "test-key" }) });
+    requireRequestsFrom(xyz)
+      .toMatch({ hostname: /^localhost$/ })
+      .respondWith(
+        new HttpResponse({
+          headers: { "smithy-protocol": "rpc-v2-cbor" },
+          statusCode: 200,
+          body: cbor.serialize({ numbers: [4, 5] }),
+        })
+      );
+
+    const items: number[] = [];
+    for await (const n of xyz.paginateGetNumbers({}).items()) {
+      items.push(n);
+    }
+    expect(items).toEqual([4, 5]);
   });
 });

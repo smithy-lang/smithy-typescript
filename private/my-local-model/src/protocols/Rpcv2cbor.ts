@@ -47,6 +47,7 @@ import type {
   HostPrefixOperationCommandOutput,
 } from "../commands/HostPrefixOperationCommand";
 import type { HttpLabelCommandCommandInput, HttpLabelCommandCommandOutput } from "../commands/HttpLabelCommandCommand";
+import type { ListFacetsCommandInput, ListFacetsCommandOutput } from "../commands/ListFacetsCommand";
 import type { PublishEventsCommandInput, PublishEventsCommandOutput } from "../commands/PublishEventsCommand";
 import type {
   SubscribeToEventsCommandInput,
@@ -83,6 +84,7 @@ import {
   type HeartbeatEvent,
   type HostPrefixOperationInput,
   type HttpLabelCommandInput,
+  type ListFacetsInput,
   type LogEvent,
   type MetricEvent,
   type NotificationEvent,
@@ -159,6 +161,19 @@ export const se_HostPrefixOperationCommand = async (
     }
   }
   return buildHttpRpcRequest(context, headers, "/service/XYZService/operation/HostPrefixOperation", resolvedHostname, body);
+};
+
+/**
+ * serializeRpcv2cborListFacetsCommand
+ */
+export const se_ListFacetsCommand = async (
+  input: ListFacetsCommandInput,
+  context: __SerdeContext
+): Promise<__HttpRequest> => {
+  const headers: __HeaderBag = SHARED_HEADERS;
+  let body: any;
+  body = cbor.serialize(_json(input));
+  return buildHttpRpcRequest(context, headers, "/service/XYZService/operation/ListFacets", undefined, body);
 };
 
 /**
@@ -315,6 +330,28 @@ export const de_HostPrefixOperationCommand = async (
   await collectBody(output.body, context);
   const response: HostPrefixOperationCommandOutput = {
     $metadata: deserializeMetadata(output),
+  };
+  return response;
+
+};
+
+/**
+ * deserializeRpcv2cborListFacetsCommand
+ */
+export const de_ListFacetsCommand = async (
+  output: __HttpResponse,
+  context: __SerdeContext
+): Promise<ListFacetsCommandOutput> => {
+  cr(output);
+  if (output.statusCode >= 300) {
+    return de_CommandError(output, context);
+  }
+
+  const data: any = await parseBody(output.body, context)
+  let contents: any = {};
+  contents = _json(data);
+  const response: ListFacetsCommandOutput = {
+    $metadata: deserializeMetadata(output), ...contents,
   };
   return response;
 
@@ -849,6 +886,8 @@ const se_Alpha_event = (
 
             // se_IntegerMap omitted.
 
+            // se_ListFacetsInput omitted.
+
             // se_LogEvent omitted.
 
             /**
@@ -943,6 +982,8 @@ const se_Alpha_event = (
 
             // de_DifferentShapeName omitted.
 
+            // de_FacetCounts omitted.
+
             // de_Gadget omitted.
 
             // de_GammaPayload omitted.
@@ -982,6 +1023,8 @@ const se_Alpha_event = (
             }
 
             // de_IntegerList omitted.
+
+            // de_ListFacetsOutput omitted.
 
             // de_MainServiceLinkedError omitted.
 

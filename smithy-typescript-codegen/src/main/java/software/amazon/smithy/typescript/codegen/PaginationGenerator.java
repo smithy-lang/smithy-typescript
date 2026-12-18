@@ -5,6 +5,7 @@
 package software.amazon.smithy.typescript.codegen;
 
 import java.nio.file.Paths;
+import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import java.util.TreeSet;
@@ -16,11 +17,15 @@ import software.amazon.smithy.model.Model;
 import software.amazon.smithy.model.knowledge.PaginatedIndex;
 import software.amazon.smithy.model.knowledge.PaginationInfo;
 import software.amazon.smithy.model.knowledge.TopDownIndex;
+import software.amazon.smithy.model.shapes.CollectionShape;
+import software.amazon.smithy.model.shapes.MapShape;
 import software.amazon.smithy.model.shapes.MemberShape;
 import software.amazon.smithy.model.shapes.OperationShape;
 import software.amazon.smithy.model.shapes.ServiceShape;
+import software.amazon.smithy.model.shapes.Shape;
 import software.amazon.smithy.model.traits.PaginatedTrait;
 import software.amazon.smithy.utils.SmithyInternalApi;
+import software.amazon.smithy.utils.StringUtils;
 
 @SmithyInternalApi
 final class PaginationGenerator implements Runnable {
@@ -32,6 +37,8 @@ final class PaginationGenerator implements Runnable {
         "Interfaces.ts"
     ).toString();
 
+    private final Model model;
+    private final SymbolProvider symbolProvider;
     private final TypeScriptWriter writer;
     private final String aggregatedClientName;
     private final PaginationInfo paginatedInfo;
@@ -52,6 +59,8 @@ final class PaginationGenerator implements Runnable {
         TypeScriptWriter writer,
         String aggregatedClientName
     ) {
+        this.model = model;
+        this.symbolProvider = symbolProvider;
         this.writer = writer;
         this.aggregatedClientName = aggregatedClientName;
 
@@ -96,7 +105,6 @@ final class PaginationGenerator implements Runnable {
         );
 
         // Import Pagination types
-        writer.addTypeImport("Paginator", null, TypeScriptDependency.SMITHY_TYPES);
         writer.addRelativeTypeImport(
             paginationType,
             paginationType,
@@ -167,6 +175,22 @@ final class PaginationGenerator implements Runnable {
         writer.addDependency(TypeScriptDependency.SMITHY_CORE);
         writer.addImport("createPaginator", null, TypeScriptDependency.SMITHY_CORE);
 
+        Optional<String> itemType = getItemType(model, paginatedInfo, symbolProvider, writer, outputTypeName);
+        String returnType;
+        String generics;
+        String itemsArg;
+        if (itemType.isPresent()) {
+            writer.addTypeImport("ItemsPaginator", null, TypeScriptDependency.SMITHY_TYPES);
+            returnType = "ItemsPaginator<" + outputTypeName + ", " + itemType.get() + ">";
+            generics = paginationType + ",\n  " + inputTypeName + ",\n  " + outputTypeName + ",\n  " + itemType.get();
+            itemsArg = ", " + StringUtils.escapeJavaString(paginatedInfo.getPaginatedTrait().getItems().get(), "");
+        } else {
+            writer.addTypeImport("Paginator", null, TypeScriptDependency.SMITHY_TYPES);
+            returnType = "Paginator<" + outputTypeName + ">";
+            generics = paginationType + ",\n  " + inputTypeName + ",\n  " + outputTypeName;
+            itemsArg = "";
+        }
+
         writer.writeDocs("@public");
 
         writer
@@ -174,8 +198,8 @@ final class PaginationGenerator implements Runnable {
             .putContext("operation", operationName)
             .putContext("aggClient", aggregatedClientName)
             .putContext("inputType", inputTypeName)
-            .putContext("outputType", outputTypeName)
-            .putContext("paginationType", paginationType)
+            .putContext("returnType", returnType)
+            .putContext("generics", generics)
             .putContext("serviceTypeName", serviceTypeName)
             .putContext("operationName", operationSymbol.getName())
             .putContext("inputToken", inputTokenName)
@@ -184,19 +208,50 @@ final class PaginationGenerator implements Runnable {
                 "pageSizeMember",
                 paginatedInfo.getPageSizeMember().map(MemberShape::getMemberName).orElse("")
             )
+            .putContext("itemsArg", itemsArg)
             .write(
                 """
                 export const paginate${operation:L}: (
                   config: ${aggClient:L}PaginationConfiguration,
                   input: ${inputType:L},
                   ...rest: any[]
-                ) => Paginator<${outputType:L}> = createPaginator<
-                  ${paginationType:L},
-                  ${inputType:L},
-                  ${outputType:L}
-                >(${serviceTypeName:L}, ${operationName:L}, ${inputToken:S}, ${outputToken:S}, ${pageSizeMember:S});
+                ) => ${returnType:L} = createPaginator<
+                  ${generics:L}
+                >(${serviceTypeName:L}, ${operationName:L}, ${inputToken:S}, ${outputToken:S}, ${pageSizeMember:S}${itemsArg:L});
                 """
             )
             .popState();
+    }
+
+    /**
+     * @return the TypeScript type of one item, when the paginated trait names an items member.
+     */
+    static Optional<String> getItemType(
+        Model model,
+        PaginationInfo paginationInfo,
+        SymbolProvider symbolProvider,
+        TypeScriptWriter writer,
+        String outputTypeName
+    ) {
+        List<MemberShape> itemsPath = paginationInfo.getItemsMemberPath();
+        if (itemsPath.isEmpty()) {
+            return Optional.empty();
+        }
+        StringBuilder accessor = new StringBuilder(outputTypeName);
+        for (MemberShape member : itemsPath) {
+            accessor.insert(0, "NonNullable<").append("[\"").append(member.getMemberName()).append("\"]>");
+        }
+        MemberShape last = itemsPath.get(itemsPath.size() - 1);
+        Shape target = model.expectShape(last.getTarget());
+        if (target instanceof CollectionShape) {
+            return Optional.of(accessor + "[number]");
+        }
+        if (target instanceof MapShape map) {
+            String key = writer.format("$T", symbolProvider.toSymbol(map.getKey()));
+            return Optional.of("[" + key + ", Exclude<" + accessor + "[" + key + "], undefined>]");
+        }
+        throw new CodegenException(
+            "Paginated items member " + last.getId() + " must target a list or map, found " + target.getType()
+        );
     }
 }
