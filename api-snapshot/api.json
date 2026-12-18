@@ -1333,6 +1333,7 @@
     "InvokeFunction": "type(interface)",
     "InvokeMethod": "type(interface)",
     "InvokeMethodOptionalArgs": "type(interface)",
+    "ItemsPaginator": "type(intersection)",
     "ListSchema": "type(interface)",
     "ListSchemaModifier": "type(alias)",
     "Logger": "type(interface)",

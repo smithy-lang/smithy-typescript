@@ -1,4 +1,4 @@
-import type { Client, Command, PaginationConfiguration, Paginator } from "@smithy/types";
+import type { Client, Command, ItemsPaginator, PaginationConfiguration, Paginator } from "@smithy/types";
 
 /**
  * @internal
@@ -30,8 +30,42 @@ export function createPaginator<
   inputTokenName: string,
   outputTokenName: string,
   pageSizeTokenName?: string
+): (config: PaginationConfigType, input: InputType, ...additionalArguments: any[]) => Paginator<OutputType>;
+/**
+ * Creates a paginator with an `items()` method that yields the items at `itemsPath`.
+ *
+ * @internal
+ */
+export function createPaginator<
+  PaginationConfigType extends PaginationConfiguration,
+  InputType extends object,
+  OutputType extends object,
+  ItemType,
+>(
+  ClientCtor: any,
+  CommandCtor: any,
+  inputTokenName: string,
+  outputTokenName: string,
+  pageSizeTokenName: string | undefined,
+  itemsPath: string
+): (
+  config: PaginationConfigType,
+  input: InputType,
+  ...additionalArguments: any[]
+) => ItemsPaginator<OutputType, ItemType>;
+export function createPaginator<
+  PaginationConfigType extends PaginationConfiguration,
+  InputType extends object,
+  OutputType extends object,
+>(
+  ClientCtor: any,
+  CommandCtor: any,
+  inputTokenName: string,
+  outputTokenName: string,
+  pageSizeTokenName?: string,
+  itemsPath?: string
 ): (config: PaginationConfigType, input: InputType, ...additionalArguments: any[]) => Paginator<OutputType> {
-  return async function* paginateOperation(
+  const paginatePages = async function* paginateOperation(
     config: PaginationConfigType,
     input: InputType,
     ...additionalArguments: any[]
@@ -65,6 +99,34 @@ export function createPaginator<
     }
     return undefined;
   };
+  if (!itemsPath) {
+    return paginatePages;
+  }
+  return function paginateOperation(
+    config: PaginationConfigType,
+    input: InputType,
+    ...additionalArguments: any[]
+  ): ItemsPaginator<OutputType, unknown> {
+    const pages = paginatePages(config, input, ...additionalArguments);
+    return Object.assign(pages, {
+      items: () => paginateItems(pages, itemsPath),
+    });
+  };
+}
+
+/**
+ * @internal
+ */
+async function* paginateItems(pages: Paginator<any>, itemsPath: string): Paginator<any> {
+  for await (const page of pages) {
+    const items = get(page, itemsPath);
+    if (Array.isArray(items)) {
+      yield* items;
+    } else if (items && typeof items === "object") {
+      yield* Object.entries(items);
+    }
+  }
+  return undefined;
 }
 
 /**

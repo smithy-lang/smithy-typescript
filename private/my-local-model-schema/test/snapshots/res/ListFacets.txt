@@ -1,0 +1,65 @@
+======================== minimal response ========================
+[status] 200
+  
+smithy-protocol: rpc-v2-cbor
+content-type: application/cbor
+
+[Uint8Array (cbor object view)]
+{}
+
+[actual bytes]
+160
+
+
+--- [output object] ---
+{
+  $metadata: {
+    httpStatusCode: (number) 200,
+    requestId: (undefined),
+    extendedRequestId: (undefined),
+    cfId: (undefined),
+    attempts: (number) 1,
+    totalRetryDelay: (number) 0
+  }
+}
+
+======================== w/ optional fields ========================
+[status] 200
+  
+smithy-protocol: rpc-v2-cbor
+content-type: application/cbor
+
+[Uint8Array (cbor object view)]
+{
+  "nextToken": "__nextToken__",
+  "facets": {
+    "key1": 0,
+    "key2": 0,
+    "key3": 0
+  }
+}
+
+[actual bytes]
+162, 105, 110, 101, 120, 116, 84, 111, 107, 101, 110, 109, 95, 95, 110, 101, 120, 116, 84, 111, 107, 101, 110, 95,
+95, 102, 102, 97, 99, 101, 116, 115, 163, 100, 107, 101, 121, 49, 0, 100, 107, 101, 121, 50, 0, 100, 107, 101,
+121, 51, 0
+
+
+--- [output object] ---
+{
+  nextToken: "__nextToken__",
+  facets: {
+    key1: (number) 0,
+    key2: (number) 0,
+    key3: (number) 0
+  },
+  $metadata: {
+    httpStatusCode: (number) 200,
+    requestId: (undefined),
+    extendedRequestId: (undefined),
+    cfId: (undefined),
+    attempts: (number) 1,
+    totalRetryDelay: (number) 0
+  }
+}
+
