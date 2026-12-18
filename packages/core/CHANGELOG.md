@@ -1,5 +1,11 @@
 # Change Log
 
+## 3.43.3
+
+### Patch Changes
+
+- df99563: fix detection of network error message in Firefox
+
 ## 3.43.2
 
 ### Patch Changes

@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.3.6
+
+### Patch Changes
+
+- Updated dependencies [271e771]
+- Updated dependencies [df99563]
+- Updated dependencies [33dc2e1]
+- Updated dependencies [d52f0dd]
+  - @smithy/server-common@0.7.0
+  - @smithy/core@3.43.3
+
 ## 0.3.5
 
 ### Patch Changes
