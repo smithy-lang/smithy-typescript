@@ -217,6 +217,7 @@ function decodeMapLarge(at: Uint32, to: Uint32, mapDataLength: number): CborMapT
   const offset = _offset;
   at += offset;
   const base = at;
+  // oxlint-disable-next-line smithy/no-object-create-null
   const map = Object.create(null) as CborMapType;
   for (let i = 0; i < mapDataLength; ++i) {
     const key = decodeUtf8String(at, to);

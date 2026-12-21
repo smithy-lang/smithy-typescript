@@ -6,7 +6,7 @@
 import { NoOpLogger } from "@smithy/core/client";
 import { type HttpRequest, HttpResponse } from "@smithy/core/protocols";
 import type { Logger, MetricsRecorderFactory, StaticOperationSchema } from "@smithy/types";
-import { hasOwn } from "@smithy/core/serde";
+import { hasOwn, writeKey } from "@smithy/core/serde";
 
 import type { IdentityCaller, RequestIdentity } from "../identity";
 import type { SchemaAuthScheme, SchemaServerInterceptor } from "../interceptors/schema-types";
@@ -134,15 +134,21 @@ export class SchemaServiceHandler<Identity extends RequestIdentity = RequestIden
     }
 
     this.protocols = Object.freeze([...options.protocols]);
-    const operationSchemas: Record<string, StaticOperationSchema> = Object.create(null);
+    const operationSchemas: Record<string, StaticOperationSchema> = {};
     for (const schema of options.operationSchemas) {
+      if (schema[2] === "__proto__") {
+        writeKey(operationSchemas);
+      }
       operationSchemas[schema[2]] = schema;
     }
     this.operationSchemas = Object.freeze(operationSchemas);
-    const handlers = Object.assign(Object.create(null), options.handlers) as Record<
-      string,
-      ServerOperation<any, any, Identity, MetricsNative>
-    >;
+    const handlers: Record<string, ServerOperation<any, any, Identity, MetricsNative>> = {};
+    for (const key of Object.keys(options.handlers)) {
+      if (key === "__proto__") {
+        writeKey(handlers);
+      }
+      handlers[key] = options.handlers[key];
+    }
     this.handlers = Object.freeze(handlers);
     this.validationEnabled = options.validationEnabled ?? true;
     this.metricsRecorderFactory = options.metricsRecorderFactory;
