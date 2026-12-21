@@ -26,7 +26,7 @@
             "private": true
           },
           "disableDefaultValidation": true,
-          "typescriptVersion": "~7.0.2"
+          "typescriptVersion": "~7.1.2"
         }
       }
     }

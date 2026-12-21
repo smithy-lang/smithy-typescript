@@ -26,5 +26,6 @@
   { "version": "5.8" },
   { "version": "5.9" },
   { "version": "6.0", "tscArgs": ["--ignoreDeprecations", "6.0"] },
-  { "version": "7.0", "tscArgs": ["--moduleResolution", "bundler", "--module", "preserve"] }
+  { "version": "7.0", "tscArgs": ["--moduleResolution", "bundler", "--module", "preserve"] },
+  { "version": "7.1", "tscArgs": ["--moduleResolution", "bundler", "--module", "preserve"] }
 ]

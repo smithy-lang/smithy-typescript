@@ -22,7 +22,7 @@
             "private": true
           },
           "disableDefaultValidation": true,
-          "typescriptVersion": "~7.0.2"
+          "typescriptVersion": "~7.1.2"
         },
         "typescript-client-codegen": {
           "service": "example.interceptors#InterceptorExample",
@@ -32,7 +32,7 @@
             "license": "Apache-2.0",
             "private": true
           },
-          "typescriptVersion": "~7.0.2"
+          "typescriptVersion": "~7.1.2"
         }
       }
     },
@@ -65,7 +65,7 @@
             "private": true
           },
           "disableDefaultValidation": true,
-          "typescriptVersion": "~7.0.2"
+          "typescriptVersion": "~7.1.2"
         }
       }
     },
@@ -89,7 +89,7 @@
             "license": "Apache-2.0",
             "private": true
           },
-          "typescriptVersion": "~7.0.2"
+          "typescriptVersion": "~7.1.2"
         }
       }
     },
@@ -114,7 +114,7 @@
             "private": true
           },
           "useLegacyAuth": true,
-          "typescriptVersion": "~7.0.2"
+          "typescriptVersion": "~7.1.2"
         }
       }
     },
@@ -138,7 +138,7 @@
             "license": "Apache-2.0",
             "private": true
           },
-          "typescriptVersion": "~7.0.2"
+          "typescriptVersion": "~7.1.2"
         }
       }
     },
@@ -162,7 +162,7 @@
             "license": "Apache-2.0",
             "private": true
           },
-          "typescriptVersion": "~7.0.2"
+          "typescriptVersion": "~7.1.2"
         }
       }
     },
@@ -179,7 +179,7 @@
             "types"
           ],
           "closure": "example.types#typesClosure",
-          "typescriptVersion": "~7.0.2"
+          "typescriptVersion": "~7.1.2"
         }
       }
     }
@@ -193,7 +193,7 @@
         "license": "Apache-2.0",
         "private": true
       },
-      "typescriptVersion": "~7.0.2"
+      "typescriptVersion": "~7.1.2"
     }
   }
 }
