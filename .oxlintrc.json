@@ -4,6 +4,7 @@
   "categories": {
     "correctness": "error"
   },
+  "jsPlugins": ["./scripts/lint/smithy-plugin.js"],
   "env": {
     "builtin": true
   },
@@ -12,6 +13,8 @@
     "@typescript-eslint/no-import-type-side-effects": "error",
     "curly": ["error", "all"],
     "guard-for-in": "error",
+    "smithy/no-object-create-null": "error",
+    "smithy/no-set-prototype-null": "error",
     "no-sparse-arrays": "off",
     "no-unused-vars": ["error", { "args": "none", "caughtErrorsIgnorePattern": "^ignored", "varsIgnorePattern": "^_" }],
     "unicorn/no-new-array": "off",
@@ -215,6 +218,12 @@
     ]
   },
   "overrides": [
+    {
+      "files": ["packages/*/src/**/*.spec.ts"],
+      "rules": {
+        "smithy/no-object-create-null": "off"
+      }
+    },
     {
       "files": ["packages/*/src/**/*.ts"],
       "excludeFiles": ["packages/core/src/**/*.ts", "packages/*/src/**/*.spec.ts"],

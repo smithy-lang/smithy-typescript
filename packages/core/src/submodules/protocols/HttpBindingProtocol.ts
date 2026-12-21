@@ -1,6 +1,6 @@
 import { hasOwn, HttpRequest } from "@smithy/core/transport";
 import type { TypeRegistry } from "@smithy/core/schema";
-import { sdkStreamMixin, splitEvery, splitHeader } from "@smithy/core/serde";
+import { sdkStreamMixin, splitEvery, splitHeader, writeKey } from "@smithy/core/serde";
 import type {
   BigDecimalSchema,
   BigIntegerSchema,
@@ -160,7 +160,11 @@ export abstract class HttpBindingProtocol extends HttpProtocol {
       } else if (location === (0b100_001 satisfies HttpLabel) || location === (0b100_110 satisfies HttpHeader)) {
         const serialized = this.serializeHttpValue(value, inputMemberValue, location, directSerializer);
         if (location === (0b100_001 satisfies HttpLabel)) {
-          (labels ??= Object.create(null))[memberName] = serialized;
+          labels ??= {};
+          if (memberName === "__proto__") {
+            writeKey(labels);
+          }
+          labels[memberName] = serialized;
         } else {
           headers[wireName!] = serialized;
         }
@@ -294,7 +298,7 @@ export abstract class HttpBindingProtocol extends HttpProtocol {
         path += value;
         continue;
       }
-      const replacement = labels?.[value];
+      const replacement = labels && hasOwn(labels, value) ? labels[value] : undefined;
       if (replacement === undefined) {
         if (hasOwn(bindings.byName, value) && bindings.byName[value][2] === (0b100_001 satisfies HttpLabel)) {
           throw new Error(`No value provided for input HTTP label: ${value}.`);
