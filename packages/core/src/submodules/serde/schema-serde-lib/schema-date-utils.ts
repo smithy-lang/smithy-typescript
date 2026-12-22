@@ -1,4 +1,4 @@
-const ddd = `(?:Mon|Tue|Wed|Thu|Fri|Sat|Sun)(?:[ne|u?r]?s?day)?`;
+const ddd = `(?:(?:Mon|Fri|Sun)(?:day)?|Tue(?:sday)?|Wed(?:nesday)?|Thu(?:rsday)?|Sat(?:urday)?)`;
 const mmm = `(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)`;
 const time = `(\\d?\\d):(\\d{2}):(\\d{2})(?:\\.(\\d+))?`;
 const date = `(\\d?\\d)`;
@@ -143,7 +143,10 @@ export const _parseRfc7231DateTime = (value: unknown): Date | undefined => {
   } else if ((matches = RFC_850_DATE.exec(value))) {
     // "Monday, 25-Dec-77 23:59:59 GMT"
     [, day, month, year, hour, minute, second, fraction] = matches;
-    year = (Number(year) + 1900).toString();
+    // RFC 7231 7.1.1.1: a two-digit year that appears to be more than 50 years in the
+    // future represents the most recent past year with the same last two digits.
+    const maxYear = new Date().getUTCFullYear() + 50;
+    year = (maxYear - ((maxYear - Number(year)) % 100)).toString();
   } else if ((matches = ASC_TIME.exec(value))) {
     // "Mon Dec 25 23:59:59 2077"
     [, month, day, hour, minute, second, fraction, year] = matches;

@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { _parseEpochTimestamp, _parseRfc3339DateTimeWithOffset, _parseRfc7231DateTime } from "./schema-date-utils";
 
@@ -8,6 +8,16 @@ const minute = 60 * second;
 const hour = 60 * minute;
 const day = 24 * hour;
 const year = 365 * day;
+
+// two-digit years in RFC 850 dates are resolved relative to the current year.
+beforeEach(() => {
+  vi.useFakeTimers();
+  vi.setSystemTime(new Date("2026-06-15T00:00:00Z"));
+});
+
+afterEach(() => {
+  vi.useRealTimers();
+});
 
 describe("_parseEpochTimestamp", () => {
   it("should parse numeric timestamps", () => {
@@ -294,6 +304,7 @@ describe("_parseRfc7231DateTime", () => {
     describe("with leap days", () => {
       it.each([
         ["imf-fixdate", "Sun, 29 Feb 2004 15:59:59 GMT"],
+        ["rfc-850", "Sunday, 29-Feb-04 15:59:59 GMT"],
         ["asctime", "Sun Feb 29 15:59:59 2004"],
       ])("in format %s", (_, value) => {
         expect(_parseRfc7231DateTime(value)).toEqual(new Date(Date.UTC(2004, 1, 29, 15, 59, 59, 0)));
@@ -302,6 +313,7 @@ describe("_parseRfc7231DateTime", () => {
     describe("with leap days - single digit hour", () => {
       it.each([
         ["imf-fixdate", "Sun, 29 Feb 2004 8:59:59 GMT"],
+        ["rfc-850", "Sunday, 29-Feb-04 8:59:59 GMT"],
         ["asctime", "Sun Feb 29 8:59:59 2004"],
       ])("in format %s", (_, value) => {
         expect(_parseRfc7231DateTime(value)).toEqual(new Date(Date.UTC(2004, 1, 29, 8, 59, 59, 0)));
@@ -310,7 +322,7 @@ describe("_parseRfc7231DateTime", () => {
     describe("with leading zeroes", () => {
       it.each([
         ["imf-fixdate", "Sun, 06 Nov 0104 08:09:07.02 GMT", 104],
-        ["rfc-850", "Sunday, 06-Nov-04 08:09:07.02 GMT", 1904],
+        ["rfc-850", "Sunday, 06-Nov-04 08:09:07.02 GMT", 2004],
         ["asctime", "Sun Nov  6 08:09:07.02 0104", 104],
       ])("in format %s", (_, value, year) => {
         expect(_parseRfc7231DateTime(value)).toEqual(new Date(Date.UTC(year, 10, 6, 8, 9, 7, 20)));
@@ -324,6 +336,33 @@ describe("_parseRfc7231DateTime", () => {
       ])("in format %s", (_, value, year) => {
         expect(_parseRfc7231DateTime(value)).toEqual(new Date(Date.UTC(year, 10, 6, 0, 0, 0, 0)));
       });
+    });
+  });
+
+  describe("when parsing rfc-850 dates", () => {
+    it.each([
+      ["Sunday, 27-Apr-25 10:20:30 GMT", 27],
+      ["Monday, 28-Apr-25 10:20:30 GMT", 28],
+      ["Tuesday, 29-Apr-25 10:20:30 GMT", 29],
+      ["Wednesday, 30-Apr-25 10:20:30 GMT", 30],
+      ["Thursday, 24-Apr-25 10:20:30 GMT", 24],
+      ["Friday, 25-Apr-25 10:20:30 GMT", 25],
+      ["Saturday, 26-Apr-25 10:20:30 GMT", 26],
+    ])("accepts every day name: %s", (value, day) => {
+      expect(_parseRfc7231DateTime(value)).toEqual(new Date(Date.UTC(2025, 3, day, 10, 20, 30)));
+    });
+
+    it.each([
+      ["00", 2000],
+      ["26", 2026],
+      ["27", 2027],
+      ["76", 2076],
+      ["77", 1977],
+      ["99", 1999],
+    ])("resolves two-digit year %s to %i", (twoDigitYear, year) => {
+      expect(_parseRfc7231DateTime(`Monday, 01-Jan-${twoDigitYear} 00:00:00 GMT`)).toEqual(
+        new Date(Date.UTC(year, 0, 1))
+      );
     });
   });
 
