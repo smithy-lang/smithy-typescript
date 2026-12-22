@@ -1,0 +1,154 @@
+--- expected/test/functional/rpcv2cbor.spec.ts
++++ actual/test/functional/rpcv2cbor.spec.ts
+@@ -605,9 +605,9 @@
+ });
+ 
+ /**
+- * Parses simple RpcV2 Cbor errors
++ * Parses a complex error with no message member
+  */
+-it.skip("RpcV2CborInvalidGreetingError:Error:GreetingWithErrors", async () => {
++it.skip("RpcV2CborComplexError:Error:GreetingWithErrors", async () => {
+   const client = new RpcV2ProtocolClient({
+     ...clientParams,
+     requestHandler: new ResponseDeserializationTestHandler(
+@@ -617,7 +617,7 @@
+         "smithy-protocol": "rpc-v2-cbor",
+         "content-type": "application/cbor",
+       },
+-      "v2ZfX3R5cGV4LnNtaXRoeS5wcm90b2NvbHRlc3RzLnJwY3YyQ2JvciNJbnZhbGlkR3JlZXRpbmdnTWVzc2FnZWJIaf8="
++      "v2ZfX3R5cGV4K3NtaXRoeS5wcm90b2NvbHRlc3RzLnJwY3YyQ2JvciNDb21wbGV4RXJyb3JoVG9wTGV2ZWxpVG9wIGxldmVsZk5lc3RlZL9jRm9vY2Jhcv//"
+     ),
+   });
+ 
+@@ -627,16 +627,19 @@
+   try {
+     await client.send(command);
+   } catch (err) {
+-    if (err.name !== "InvalidGreeting") {
++    if (err.name !== "ComplexError") {
+       console.log(err);
+-      fail(`Expected a InvalidGreeting to be thrown, got ${err.name} instead`);
++      fail(`Expected a ComplexError to be thrown, got ${err.name} instead`);
+       return;
+     }
+     const r: any = err;
+     expect(r.$metadata.httpStatusCode).toBe(400);
+     const paramsToValidate: any = [
+       {
+-        message: "Hi",
++        TopLevel: "Top level",
++        Nested: {
++          Foo: "bar",
++        },
+       },
+     ][0];
+     Object.keys(paramsToValidate).forEach((param) => {
+@@ -655,10 +658,7 @@
+   fail("Expected an exception to be thrown from response");
+ });
+ 
+-/**
+- * Parses a complex error with no message member
+- */
+-it.skip("RpcV2CborComplexError:Error:GreetingWithErrors", async () => {
++it.skip("RpcV2CborEmptyComplexError:Error:GreetingWithErrors", async () => {
+   const client = new RpcV2ProtocolClient({
+     ...clientParams,
+     requestHandler: new ResponseDeserializationTestHandler(
+@@ -668,7 +668,7 @@
+         "smithy-protocol": "rpc-v2-cbor",
+         "content-type": "application/cbor",
+       },
+-      "v2ZfX3R5cGV4K3NtaXRoeS5wcm90b2NvbHRlc3RzLnJwY3YyQ2JvciNDb21wbGV4RXJyb3JoVG9wTGV2ZWxpVG9wIGxldmVsZk5lc3RlZL9jRm9vY2Jhcv//"
++      "v2ZfX3R5cGV4K3NtaXRoeS5wcm90b2NvbHRlc3RzLnJwY3YyQ2JvciNDb21wbGV4RXJyb3L/"
+     ),
+   });
+ 
+@@ -685,31 +685,15 @@
+     }
+     const r: any = err;
+     expect(r.$metadata.httpStatusCode).toBe(400);
+-    const paramsToValidate: any = [
+-      {
+-        TopLevel: "Top level",
+-        Nested: {
+-          Foo: "bar",
+-        },
+-      },
+-    ][0];
+-    Object.keys(paramsToValidate).forEach((param) => {
+-      expect(
+-        r[param],
+-        `The output field ${param} should have been defined in ${JSON.stringify(
+-          r,
+-          (_, v) => (typeof v === "bigint" ? v.toString() : v),
+-          2
+-        )}`
+-      ).toBeDefined();
+-      expect(equivalentContents(paramsToValidate[param], r[param])).toBe(true);
+-    });
+     return;
+   }
+   fail("Expected an exception to be thrown from response");
+ });
+ 
+-it.skip("RpcV2CborEmptyComplexError:Error:GreetingWithErrors", async () => {
++/**
++ * Parses simple RpcV2 Cbor errors
++ */
++it.skip("RpcV2CborInvalidGreetingError:Error:GreetingWithErrors", async () => {
+   const client = new RpcV2ProtocolClient({
+     ...clientParams,
+     requestHandler: new ResponseDeserializationTestHandler(
+@@ -719,7 +703,7 @@
+         "smithy-protocol": "rpc-v2-cbor",
+         "content-type": "application/cbor",
+       },
+-      "v2ZfX3R5cGV4K3NtaXRoeS5wcm90b2NvbHRlc3RzLnJwY3YyQ2JvciNDb21wbGV4RXJyb3L/"
++      "v2ZfX3R5cGV4LnNtaXRoeS5wcm90b2NvbHRlc3RzLnJwY3YyQ2JvciNJbnZhbGlkR3JlZXRpbmdnTWVzc2FnZWJIaf8="
+     ),
+   });
+ 
+@@ -729,13 +713,29 @@
+   try {
+     await client.send(command);
+   } catch (err) {
+-    if (err.name !== "ComplexError") {
++    if (err.name !== "InvalidGreeting") {
+       console.log(err);
+-      fail(`Expected a ComplexError to be thrown, got ${err.name} instead`);
++      fail(`Expected a InvalidGreeting to be thrown, got ${err.name} instead`);
+       return;
+     }
+     const r: any = err;
+     expect(r.$metadata.httpStatusCode).toBe(400);
++    const paramsToValidate: any = [
++      {
++        message: "Hi",
++      },
++    ][0];
++    Object.keys(paramsToValidate).forEach((param) => {
++      expect(
++        r[param],
++        `The output field ${param} should have been defined in ${JSON.stringify(
++          r,
++          (_, v) => (typeof v === "bigint" ? v.toString() : v),
++          2
++        )}`
++      ).toBeDefined();
++      expect(equivalentContents(paramsToValidate[param], r[param])).toBe(true);
++    });
+     return;
+   }
+   fail("Expected an exception to be thrown from response");
+@@ -1068,8 +1068,7 @@
+ });
+ 
+ /**
+- * Typically, non top-level members would have defaults filled in, but if they have the clientOptional trait, the defaults should be
+- * ignored.
++ * Typically, non top-level members would have defaults filled in, but if they have the clientOptional trait, the defaults should be ignored.
+  */
+ it.skip("RpcV2CborClientIgnoresNonTopLevelDefaultsOnMembersWithClientOptional:Request", async () => {
+   const client = new RpcV2ProtocolClient({
