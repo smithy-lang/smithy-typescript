@@ -90,7 +90,7 @@ export class JsonShapeSerializer2 extends SerdeContextConfig implements ShapeSer
   /**
    * @internal
    */
-  public writeDiscriminatedDocument(schema: Schema, value: unknown): void {
+  public writeDiscriminatedDocument(schema: Schema, value: unknown, typeName?: string): void {
     this.i = 0;
     this.rootSchema = NormalizedSchema.of(schema);
     const ns = this.rootSchema;
@@ -98,7 +98,8 @@ export class JsonShapeSerializer2 extends SerdeContextConfig implements ShapeSer
       // Serialize the struct normally, then inject __type as the first key
       // by shifting the buffer contents after the opening brace.
       this.writeValue(ns, value, undefined);
-      const prefix = `"__type":"${ns.getName(true) ?? "Unknown"}",`;
+      const isEmpty = this.i === 2; // only "{}" was written.
+      const prefix = `"__type":"${typeName ?? ns.getName(true) ?? "Unknown"}"${isEmpty ? "" : ","}`;
       const z = prefix.length;
       this.ensure(z);
       this.json.copyWithin(1 + z, 1, this.i);
@@ -469,17 +470,13 @@ export class JsonShapeSerializer2 extends SerdeContextConfig implements ShapeSer
 
     // Track written keys (both source member names and target json names)
     // so we can handle __type document members below.
-    const { ownPropertiesOnly } = this.settings;
-    const hasType = (!ownPropertiesOnly || hasOwn(value, "__type")) && typeof value.__type === "string";
+    const hasType = !this.settings.modeledMembersOnly && typeof value.__type === "string";
     let writtenKeys: Set<string> | undefined;
     if (hasType) {
       writtenKeys = new Set();
     }
 
     for (const [memberName, memberSchema] of ns.structIterator()) {
-      if (ownPropertiesOnly && !hasOwn(value, memberName)) {
-        continue;
-      }
       const item = value[memberName];
       if (item == null && !memberSchema.isIdempotencyToken()) {
         continue;
@@ -493,25 +490,30 @@ export class JsonShapeSerializer2 extends SerdeContextConfig implements ShapeSer
 
       const jsonName = this.settings.jsonName ? memberSchema.getMergedTraits().jsonName : undefined;
       writtenKeys?.add(memberName);
-      if (jsonName != null) {
+      if (jsonName === undefined) {
+        this.writeAsciiQuoted(memberName);
+      } else {
         this.writeJsonString(jsonName);
         this.ensure(1);
         writtenKeys?.add(jsonName);
-      } else {
-        this.writeAsciiQuoted(memberName);
       }
       this.json[this.i++] = COLON;
       this.writeValue(memberSchema, item, ns);
     }
 
     if (!wroteAny && ns.isUnionSchema()) {
-      if (!ownPropertiesOnly || hasOwn(value, "$unknown")) {
-        this.writeUnknownUnionMember(value.$unknown);
+      const { $unknown } = value as any;
+      if (Array.isArray($unknown)) {
+        const [k, v] = $unknown;
+        this.writeJsonString(k);
+        this.ensure(1);
+        this.json[this.i++] = COLON;
+        this.writeValue(15 satisfies DocumentSchema, v, undefined);
       }
     } else if (hasType) {
       // Write extra document members not covered by the struct schema.
       for (const k in value) {
-        if ((ownPropertiesOnly && !hasOwn(value, k)) || writtenKeys!.has(k)) {
+        if (writtenKeys!.has(k)) {
           continue;
         }
         writtenKeys!.add(k);
@@ -530,23 +532,6 @@ export class JsonShapeSerializer2 extends SerdeContextConfig implements ShapeSer
 
     this.ensure(1);
     this.json[this.i++] = CLOSE_BRACE;
-  }
-
-  private writeUnknownUnionMember(tuple: unknown): void {
-    if (!Array.isArray(tuple) || tuple.length !== 2) {
-      return;
-    }
-    if (this.settings.ownPropertiesOnly && (!hasOwn(tuple, "0") || !hasOwn(tuple, "1"))) {
-      return;
-    }
-    const key = tuple[0];
-    if (typeof key !== "string") {
-      return;
-    }
-    this.writeJsonString(key);
-    this.ensure(1);
-    this.json[this.i++] = COLON;
-    this.writeValue(15 satisfies DocumentSchema, tuple[1], undefined);
   }
 
   protected writeList(ns: NormalizedSchema, value: unknown[], isDocument?: boolean): void {
@@ -614,7 +599,7 @@ export class JsonShapeSerializer2 extends SerdeContextConfig implements ShapeSer
     const sparse = !!ns.getMergedTraits().sparse;
     const valueSchema = ns.getValueSchema();
 
-    if (!isDocument && !this.settings.ownPropertiesOnly) {
+    if (!isDocument) {
       // Use JSON.stringify for values that likely need no special handling.
       if (valueSchema.isStringSchema() || valueSchema.isNumericSchema() || valueSchema.isBooleanSchema()) {
         let modifications: Record<string, number | null> | undefined;

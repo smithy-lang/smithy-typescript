@@ -18,7 +18,7 @@ import type {
 } from "@smithy/types";
 
 import { SerializationException } from "../../validation/errors";
-import { getErrorMessage, getErrorName, getModeledErrorBody, resolveErrorSchema } from "../error-schema";
+import { resolveErrorSchema } from "../error-schema";
 import { resolveErrorStatusCode } from "../error-status";
 import type { HttpServerProtocolOptions } from "../layer-0-interface-and-base/HttpServerProtocol";
 import { RpcServerProtocol } from "../layer-1-abstracts/RpcServerProtocol";
@@ -80,7 +80,7 @@ const RPC_V2_JSON_SETTINGS = {
  */
 export class SmithyRpcV2JsonServerProtocol extends RpcServerProtocol {
   private codec = new JsonCodec2(RPC_V2_JSON_SETTINGS);
-  private readonly errorSerializer = new JsonShapeSerializer2({ ...RPC_V2_JSON_SETTINGS, ownPropertiesOnly: true });
+  private readonly errorSerializer = new JsonShapeSerializer2({ ...RPC_V2_JSON_SETTINGS, modeledMembersOnly: true });
   protected serializer: ShapeSerializer<Uint8Array> = this.codec.createSerializer();
   protected deserializer: ShapeDeserializer<Uint8Array> = this.codec.createDeserializer() as ShapeDeserializer<any>;
 
@@ -292,23 +292,18 @@ export class SmithyRpcV2JsonServerProtocol extends RpcServerProtocol {
 
     let body: Uint8Array;
     if (errorSchema) {
-      const errorObject = {
-        ...getModeledErrorBody(errorSchema, error, RPC_V2_JSON_SETTINGS.jsonName),
-        __type: NormalizedSchema.of(errorSchema).getName(true),
-      };
-      // Preserve the existing discriminator through the schema writer.
-      // Unlike writeDiscriminatedDocument, this also handles an empty shape.
-      this.errorSerializer.write(errorSchema, errorObject);
+      // Injects __type as the schema's absolute Shape ID (namespace#name).
+      this.errorSerializer.writeDiscriminatedDocument(errorSchema, error);
       body = this.errorSerializer.flush();
     } else {
       // Unmodeled / framework error: fall back to a bare document body. Without
       // a schema the best available discriminator is the runtime error name,
       // qualified with the service's default namespace when not already absolute.
-      const errorName = getErrorName(error);
+      const errorName = error.name ?? "UnknownError";
       const namespace = (this as any).options?.defaultNamespace;
       const errorType = errorName.includes("#") ? errorName : namespace ? `${namespace}#${errorName}` : errorName;
 
-      const errorBody = { __type: errorType, message: getErrorMessage(error) };
+      const errorBody = { __type: errorType, message: error.message || undefined };
       this.errorSerializer.write(15 satisfies DocumentSchema, errorBody);
       body = this.errorSerializer.flush();
     }

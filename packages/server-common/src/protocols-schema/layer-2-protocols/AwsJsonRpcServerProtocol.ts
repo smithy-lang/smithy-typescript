@@ -18,7 +18,7 @@ import type {
 } from "@smithy/types";
 
 import { getContentTypeMediaType, getMediaType } from "../../validation/media-type";
-import { getErrorMessage, getErrorName, getModeledErrorBody, resolveErrorSchema } from "../error-schema";
+import { resolveErrorSchema } from "../error-schema";
 import { resolveErrorStatusCode } from "../error-status";
 import type { HttpServerProtocolOptions } from "../layer-0-interface-and-base/HttpServerProtocol";
 import { RpcServerProtocol } from "../layer-1-abstracts/RpcServerProtocol";
@@ -78,7 +78,7 @@ export class AwsJsonRpcServerProtocol extends RpcServerProtocol {
   protected serializer: ShapeSerializer<Uint8Array> = this.codec.createSerializer();
   protected deserializer: ShapeDeserializer<Uint8Array> = this.codec.createDeserializer() as ShapeDeserializer<any>;
   private readonly isVersion1_1: boolean;
-  private readonly errorSerializer = new JsonShapeSerializer2({ ...AWS_JSON_RPC_SETTINGS, ownPropertiesOnly: true });
+  private readonly errorSerializer = new JsonShapeSerializer2({ ...AWS_JSON_RPC_SETTINGS, modeledMembersOnly: true });
 
   public constructor(options: AwsJsonRpcServerProtocolOptions) {
     super(options);
@@ -165,18 +165,19 @@ export class AwsJsonRpcServerProtocol extends RpcServerProtocol {
     error: E,
     errorSchema = resolveErrorSchema(error)
   ): Promise<IHttpResponse> {
-    const errorName = errorSchema?.[2] ?? getErrorName(error);
+    const errorName = errorSchema?.[2] ?? error.name ?? "UnknownError";
     const statusCode = resolveErrorStatusCode(error, errorSchema);
 
     // For 1.0, use the full shape ID; for 1.1, use only the shape name.
     const namespace = errorSchema?.[1] ?? this.options.defaultNamespace;
     const errorType = this.isVersion1_1 ? errorName : namespace ? `${namespace}#${errorName}` : errorName;
 
-    const errorBody = errorSchema
-      ? { ...getModeledErrorBody(errorSchema, error, AWS_JSON_RPC_SETTINGS.jsonName), __type: errorType }
-      : { __type: errorType, message: getErrorMessage(error) };
-
-    this.errorSerializer.write(errorSchema ?? (15 satisfies DocumentSchema), errorBody);
+    if (errorSchema) {
+      this.errorSerializer.writeDiscriminatedDocument(errorSchema, error, errorType);
+    } else {
+      const errorBody = { __type: errorType, message: error.message || undefined };
+      this.errorSerializer.write(15 satisfies DocumentSchema, errorBody);
+    }
     const body = this.errorSerializer.flush();
 
     return new HttpResponse({

@@ -38,26 +38,17 @@ describe(JsonShapeSerializer2.name, () => {
       expect(decode(serializer.flush())).toEqual("{}");
     });
 
-    it("reads inherited getters by default and skips them with ownPropertiesOnly", () => {
-      let reads = 0;
-      class Product {
-        id = "A1";
-        get label() {
-          ++reads;
-          return "Notebook";
-        }
-      }
-      const schema = [3, "test", "Product", 0, ["id", "label"], [0, 0]] satisfies StaticStructureSchema;
-      const product = new Product();
-      const errorSerializer = new JsonShapeSerializer2({ ...settings, ownPropertiesOnly: true });
+    it("omits undeclared properties of values with __type when modeledMembersOnly is set", () => {
+      const inner = [3, "test", "Inner", 0, ["id"], [0]] satisfies StaticStructureSchema;
+      const outer = [3, "test", "Outer", 0, ["id", "inner"], [0, () => inner]] satisfies StaticStructureSchema;
+      const value = { __type: "a", id: "1", extra: "x", inner: { __type: "b", id: "2", extra: "y" } };
+      const modeledSerializer = new JsonShapeSerializer2({ ...settings, modeledMembersOnly: true });
 
-      errorSerializer.write(schema, product);
-      expect(JSON.parse(decode(errorSerializer.flush()))).toEqual({ id: "A1" });
-      expect(reads).toBe(0);
+      modeledSerializer.write(outer, value);
+      expect(JSON.parse(decode(modeledSerializer.flush()))).toEqual({ id: "1", inner: { id: "2" } });
 
-      serializer.write(schema, product);
-      expect(JSON.parse(decode(serializer.flush()))).toEqual({ id: "A1", label: "Notebook" });
-      expect(reads).toBe(1);
+      serializer.write(outer, value);
+      expect(JSON.parse(decode(serializer.flush()))).toEqual(value);
     });
 
     it("serializes a struct with blob, timestamp, bigint, bigdecimal", () => {
@@ -585,6 +576,16 @@ describe(JsonShapeSerializer2.name, () => {
   // ─── writeDiscriminatedDocument ───────────────────────────────────────────
 
   describe("writeDiscriminatedDocument", () => {
+    it("writes valid JSON for a struct without members", () => {
+      serializer.writeDiscriminatedDocument([3, "ns", "Empty", 0, [], []], {});
+      expect(decode(serializer.flush())).toEqual(`{"__type":"ns#Empty"}`);
+    });
+
+    it("uses the given type name", () => {
+      serializer.writeDiscriminatedDocument([3, "ns", "Item", 0, ["id"], [0]], { id: "1" }, "Item");
+      expect(decode(serializer.flush())).toEqual(`{"__type":"Item","id":"1"}`);
+    });
+
     it("injects __type as the first key", () => {
       const schema = [3, "com.example", "MyShape", 0, ["name", "age"], [0, 1]] satisfies StaticStructureSchema;
       serializer.writeDiscriminatedDocument(schema, { name: "Alice", age: 30 });

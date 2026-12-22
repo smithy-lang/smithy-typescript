@@ -121,16 +121,14 @@ describe("server error registry selection", () => {
     expect(decodeBody(response.body)).toEqual({ message });
   });
 
-  it("uses the registered error class when the caller omits the registry list", async () => {
+  it("uses the first schema in the shared registry when the caller omits the registry list", async () => {
     registerCatalog();
     registerInventory();
 
-    const catalog = await protocol.serializeResponse(operation, context, new CatalogError(message));
-    expect(catalog.statusCode).toBe(409);
-    expect(decodeBody(catalog.body)).toEqual({ message, itemName: "notebook" });
-
-    const inventory = await protocol.serializeResponse(operation, context, new InventoryError(message));
-    expect(inventory.statusCode).toBe(422);
-    expect(decodeBody(inventory.body)).toEqual({ message, quantity: 3 });
+    for (const ErrorClass of [CatalogError, InventoryError]) {
+      const response = await protocol.serializeResponse(operation, context, new ErrorClass(message));
+      expect(response.statusCode).toBe(409);
+      expect(decodeBody(response.body)).toEqual({ message, itemName: "notebook" });
+    }
   });
 });

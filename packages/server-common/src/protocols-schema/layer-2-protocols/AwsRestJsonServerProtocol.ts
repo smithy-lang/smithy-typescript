@@ -10,7 +10,6 @@ import {
   JsonShapeSerializer2,
   ToStringShapeSerializer,
 } from "@smithy/core/protocols";
-import { hasOwn } from "@smithy/core/serde";
 import { NormalizedSchema } from "@smithy/core/schema";
 import type {
   DocumentSchema,
@@ -23,13 +22,7 @@ import type {
 } from "@smithy/types";
 
 import type { SchemaFrameworkException } from "../../validation/errors";
-import {
-  defineErrorProperty,
-  getErrorMessage,
-  getErrorName,
-  getModeledErrorBody,
-  resolveErrorSchema,
-} from "../error-schema";
+import { resolveErrorSchema } from "../error-schema";
 import { resolveErrorStatusCode } from "../error-status";
 import type { HttpServerProtocolOptions } from "../layer-0-interface-and-base/HttpServerProtocol";
 import { RestServerProtocol } from "../layer-1-abstracts/RestServerProtocol";
@@ -62,7 +55,7 @@ const REST_JSON_SETTINGS = {
  */
 export class AwsRestJsonServerProtocol extends RestServerProtocol {
   private codec = new JsonCodec2(REST_JSON_SETTINGS);
-  private readonly errorSerializer = new JsonShapeSerializer2({ ...REST_JSON_SETTINGS, ownPropertiesOnly: true });
+  private readonly errorSerializer = new JsonShapeSerializer2({ ...REST_JSON_SETTINGS, modeledMembersOnly: true });
   private readonly errorHeaderSerializer = new ToStringShapeSerializer({
     httpBindings: true,
     timestampFormat: { useTrait: true, default: 6 },
@@ -116,7 +109,7 @@ export class AwsRestJsonServerProtocol extends RestServerProtocol {
     error: E,
     errorSchema = resolveErrorSchema(error)
   ): Promise<IHttpResponse> {
-    const errorName = errorSchema?.[2] ?? getErrorName(error);
+    const errorName = errorSchema?.[2] ?? error.name ?? "UnknownError";
     const response = new HttpResponse({
       statusCode: resolveErrorStatusCode(error, errorSchema),
       headers: {},
@@ -127,32 +120,32 @@ export class AwsRestJsonServerProtocol extends RestServerProtocol {
       this.errorHeaderSerializer.setSerdeContext(context);
       this.writeModeledError(errorSchema, error, response);
     } else {
-      const message = getErrorMessage(error);
-      this.errorSerializer.write(15 satisfies DocumentSchema, message ? { message } : {});
+      this.errorSerializer.write(15 satisfies DocumentSchema, { message: error.message || undefined });
       response.body = this.errorSerializer.flush();
-      defineErrorProperty(response.headers, "content-type", this.getDefaultContentType());
+      response.headers["content-type"] = this.getDefaultContentType();
     }
-    defineErrorProperty(response.headers, "x-amzn-errortype", errorName);
+    response.headers["x-amzn-errortype"] = errorName;
     return response;
   }
 
   private writeModeledError(schema: StaticErrorSchema, error: Error, response: IHttpResponse): void {
     const { headers } = response;
     const ns = NormalizedSchema.of(schema);
-    const members = getModeledErrorBody(schema, error, REST_JSON_SETTINGS.jsonName);
     const document: Record<string, unknown> = {};
     let payload: NormalizedSchema | undefined;
+    let payloadValue: unknown;
 
     for (const [name, member] of ns.structIterator()) {
       const traits = member.getMergedTraits();
-      const value = hasOwn(members, name) ? members[name] : undefined;
+      const value = (error as any)[name];
       if (traits.httpPayload) {
         payload = member;
+        payloadValue = value;
       } else if (value != null) {
         if (traits.httpHeader) {
           this.errorHeaderSerializer.write(member, value);
           const key = traits.httpHeader.toLowerCase();
-          defineErrorProperty(headers, key, this.errorHeaderSerializer.flush());
+          headers[key] = this.errorHeaderSerializer.flush();
         } else if (typeof traits.httpPrefixHeaders === "string") {
           const entry = member.getValueSchema();
           // Map values need a header binding for list quoting and media type encoding.
@@ -167,29 +160,27 @@ export class AwsRestJsonServerProtocol extends RestServerProtocol {
           for (const [key, item] of Object.entries(value)) {
             this.errorHeaderSerializer.write(headerValue, item);
             const headerName = (traits.httpPrefixHeaders + key).toLowerCase();
-            defineErrorProperty(headers, headerName, this.errorHeaderSerializer.flush());
+            headers[headerName] = this.errorHeaderSerializer.flush();
           }
         } else if (!traits.httpResponseCode) {
-          defineErrorProperty(document, name, value);
+          document[name] = value;
         }
       }
     }
 
     if (!payload) {
-      if (Object.keys(document).length || !hasOwn(headers, "content-type")) {
-        defineErrorProperty(headers, "content-type", this.getDefaultContentType());
+      if (Object.keys(document).length || headers["content-type"] === undefined) {
+        headers["content-type"] = this.getDefaultContentType();
       }
       this.errorSerializer.write(schema, document);
       response.body = this.errorSerializer.flush();
       return;
     }
 
-    const payloadName = payload.getMemberName();
-    const value = hasOwn(members, payloadName) ? members[payloadName] : undefined;
-    if (value == null) {
+    if (payloadValue == null) {
       return;
     }
-    if (!hasOwn(headers, "content-type")) {
+    if (headers["content-type"] === undefined) {
       const contentType =
         payload.getMergedTraits().mediaType ??
         (payload.isStringSchema()
@@ -197,9 +188,9 @@ export class AwsRestJsonServerProtocol extends RestServerProtocol {
           : payload.isBlobSchema()
             ? "application/octet-stream"
             : this.getDefaultContentType());
-      defineErrorProperty(headers, "content-type", contentType);
+      headers["content-type"] = contentType;
     }
-    this.errorSerializer.write(payload, value);
+    this.errorSerializer.write(payload, payloadValue);
     response.body = this.errorSerializer.flush();
   }
 }

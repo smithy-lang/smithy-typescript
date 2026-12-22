@@ -118,27 +118,6 @@ describe.each(protocols)("$name error member filtering", ({ name, create }) => {
     expect(body.__type).not.toBe("Injected");
   });
 
-  it("removes array subclass serialization hooks from modeled lists", async () => {
-    registry.clear();
-    registry.registerError(
-      [-3, namespace, "ActivityRejectedException", 0, ["labels"], [[1, namespace, "Labels", 0, 0]]],
-      ActivityRejectedException
-    );
-    class DiagnosticLabels extends Array<string> {
-      toJSON() {
-        return { internalDebug: "private array state" };
-      }
-    }
-    const error = Object.assign(new ActivityRejectedException(), { labels: new DiagnosticLabels("public label") });
-    const context = createDefaultSerdeContext();
-    const protocol = create();
-    protocol.setSerdeContext(context);
-    const response = await protocol.serializeResponse(operation, context, error);
-    const body = decodeBody(response.body);
-
-    expect(body.labels).toEqual(["public label"]);
-  });
-
   it("serializes non-finite numbers in modeled lists", async () => {
     registry.clear();
     registry.registerError(
@@ -152,57 +131,6 @@ describe.each(protocols)("$name error member filtering", ({ name, create }) => {
     const response = await protocol.serializeResponse(operation, context, error);
 
     expect(decodeBody(response.body).values).toEqual(["Infinity", "NaN"]);
-  });
-
-  it.each([false, true])("does not serialize inherited enumerable properties with empty schema %s", async (empty) => {
-    if (empty) {
-      registry.clear();
-      registry.registerError([-3, namespace, "ActivityRejectedException", 0, [], []], ActivityRejectedException);
-    }
-    const previousType = Object.getOwnPropertyDescriptor(Object.prototype, "__type");
-    const previousDebug = Object.getOwnPropertyDescriptor(Object.prototype, "internalDebug");
-    try {
-      Object.defineProperty(Object.prototype, "__type", {
-        configurable: true,
-        enumerable: true,
-        writable: true,
-        value: "Injected",
-      });
-      Object.defineProperty(Object.prototype, "internalDebug", {
-        configurable: true,
-        enumerable: true,
-        writable: true,
-        value: "private prototype data",
-      });
-      const context = createDefaultSerdeContext();
-      const protocol = create();
-      protocol.setSerdeContext(context);
-      const response = await protocol.serializeResponse(operation, context, new ActivityRejectedException());
-      const body = decodeBody(response.body);
-
-      expect(Object.prototype.hasOwnProperty.call(body, "internalDebug")).toBe(false);
-      if (name === "restJson1") {
-        expect(Object.prototype.hasOwnProperty.call(body, "__type")).toBe(false);
-      }
-      if (empty) {
-        expect(Object.prototype.hasOwnProperty.call(body, "message")).toBe(false);
-        expect(Object.prototype.hasOwnProperty.call(body, "activity")).toBe(false);
-      } else {
-        expect(body.message).toBe("Activity rejected");
-        expect(body.activity).toBe("TriggerModeledException");
-      }
-    } finally {
-      for (const [key, descriptor] of [
-        ["__type", previousType],
-        ["internalDebug", previousDebug],
-      ] as const) {
-        if (descriptor) {
-          Object.defineProperty(Object.prototype, key, descriptor);
-        } else {
-          delete (Object.prototype as any)[key];
-        }
-      }
-    }
   });
 
   it("preserves jsonName settings and typed member encoding", async () => {

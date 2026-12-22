@@ -177,7 +177,19 @@ public class SchemaGenerator implements Runnable {
 
     private void writeErrors() {
         for (Shape shape : closure.getErrorShapes()) {
-            writeErrorRegistry(store.var(shape.getId().getNamespace(), "n"));
+            String ns = store.var(shape.getId().getNamespace(), "n");
+            String errorRegistryVarName = ns + "_registry";
+
+            if (!errorRegistries.contains(errorRegistryVarName)) {
+                writer.addImportSubmodule("TypeRegistry", null, TypeScriptDependency.SMITHY_CORE, "/schema");
+                writer.write(
+                    """
+                    const $L = new TypeRegistry($L);""",
+                    errorRegistryVarName,
+                    ns
+                );
+                errorRegistries.add(errorRegistryVarName);
+            }
         }
 
         for (Shape shape : closure.getErrorShapes()) {
@@ -224,20 +236,6 @@ public class SchemaGenerator implements Runnable {
         });
     }
 
-    private String writeErrorRegistry(String namespace) {
-        String registry = namespace + "_registry";
-        if (errorRegistries.add(registry)) {
-            writer.addImportSubmodule("TypeRegistry", null, TypeScriptDependency.SMITHY_CORE, "/schema");
-            if (settings.generateServerSdk() && settings.generateServerSchemas()) {
-                // The first registry for a namespace also receives errors from other packages.
-                // Create that shared registry before constructing the service's own registry.
-                writer.write("TypeRegistry.for($L);", namespace);
-            }
-            writer.write("const $L = new TypeRegistry($L);", registry, namespace);
-        }
-        return registry;
-    }
-
     /**
      * Writes the synthetic base exception schema.
      */
@@ -256,7 +254,16 @@ public class SchemaGenerator implements Runnable {
         );
 
         String syntheticNamespace = store.var("smithy.ts.sdk.synthetic." + namespace);
-        String syntheticNamespaceTypeRegistry = writeErrorRegistry(syntheticNamespace);
+        String syntheticNamespaceTypeRegistry = syntheticNamespace + "_registry";
+        writer.addImportSubmodule("TypeRegistry", null, TypeScriptDependency.SMITHY_CORE, "/schema");
+
+        writer.write(
+            """
+            const $L = new TypeRegistry($L);""",
+            syntheticNamespaceTypeRegistry,
+            syntheticNamespace
+        );
+        errorRegistries.add(syntheticNamespaceTypeRegistry);
         writer.write(
             """
             export var $L: StaticErrorSchema = [-3, $L, $S, 0, [], []];""",

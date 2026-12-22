@@ -8,7 +8,7 @@ import type {
   StaticOperationSchema,
 } from "@smithy/types";
 import { SerializationException } from "../../validation/errors";
-import { getErrorName, resolveErrorSchema } from "../error-schema";
+import { resolveErrorSchema } from "../error-schema";
 import { resolveErrorStatusCode } from "../error-status";
 import { HttpServerProtocol } from "../layer-0-interface-and-base/HttpServerProtocol";
 
@@ -151,10 +151,9 @@ export abstract class RpcServerProtocol extends HttpServerProtocol {
     errorSchema = resolveErrorSchema(error)
   ): Promise<IHttpResponse> {
     const statusCode = resolveErrorStatusCode(error, errorSchema);
-    const message = error.message;
     const errorBody = {
-      __type: getErrorName(error),
-      message: typeof message === "string" ? message : "Unknown error",
+      __type: error.name ?? "UnknownError",
+      message: error.message ?? "Unknown error",
     };
     this.serializer.write(15 satisfies DocumentSchema, errorBody);
     const body = this.serializer.flush();
