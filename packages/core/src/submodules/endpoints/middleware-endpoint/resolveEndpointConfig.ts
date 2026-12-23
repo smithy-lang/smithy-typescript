@@ -54,6 +54,18 @@ export interface EndpointInputConfig<T extends EndpointParameters = EndpointPara
   ignoreConfiguredEndpointUrls?: boolean;
 
   /**
+   * When true, caches values read from the config for the purposes of endpoint resolution.
+   * When false, each request will read values from the config related to endpoint resolution
+   * such as useDualstackEndpoint.
+   *
+   * Do not set this to true if you modify a client's config object after instantiation in a way that affects
+   * endpoint resolution.
+   *
+   * Default false.
+   */
+  cacheEndpoints?: boolean;
+
+  /**
    * This field is used internally so you should not fill any value to this field.
    *
    * @internal
@@ -125,6 +137,11 @@ export interface EndpointResolvedConfig<T extends EndpointParameters = EndpointP
   ignoreConfiguredEndpointUrls: boolean;
 
   /**
+   * Whether endpoint parameters that stay the same for an operation are reused by later requests.
+   */
+  cacheEndpoints: boolean;
+
+  /**
    * A configured endpoint global or specific to the service from ENV or AWS SDK configuration files.
    * @internal
    */
@@ -153,6 +170,7 @@ export function bindResolveEndpointConfig(getEndpointFromConfig: GetEndpointFrom
       useDualstackEndpoint: normalizeProvider(useDualstackEndpoint ?? false),
       useFipsEndpoint: normalizeProvider(useFipsEndpoint ?? false),
       ignoreConfiguredEndpointUrls: !!input.ignoreConfiguredEndpointUrls,
+      cacheEndpoints: input.cacheEndpoints ?? false,
     }) as T & EndpointResolvedConfig<P>;
 
     let configuredEndpointPromise: undefined | Promise<string | undefined> = undefined;

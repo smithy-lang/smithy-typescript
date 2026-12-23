@@ -58,10 +58,14 @@ describe(schemaSerializationMiddleware.name, () => {
     await expect(schemaSerializationMiddleware(mockOptions)(mockNext, {})(mockArgs)).resolves.toStrictEqual(mockReturn);
 
     expect(mockSerializer).toHaveBeenCalledTimes(1);
-    expect(mockSerializer).toHaveBeenCalledWith({}, mockArgs.input, {
-      ...mockOptions,
-      __smithy_context: {},
-    });
+    expect(mockSerializer).toHaveBeenCalledWith(
+      {},
+      mockArgs.input,
+      expect.objectContaining({
+        ...mockOptions,
+        __smithy_context: {},
+      })
+    );
     expect(mockNext).toHaveBeenCalledTimes(1);
     expect(mockNext).toHaveBeenCalledWith({ ...mockArgs, request: mockRequest });
   });

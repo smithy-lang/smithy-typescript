@@ -159,6 +159,8 @@ export class UndiciHttpHandler implements HttpHandler<UndiciHttpHandlerOptions> 
         headersTimeout,
         bodyTimeout,
         signal: abortSignal as AbortSignal | undefined,
+        // undici closes the connection after a HEAD request unless reset is false.
+        reset: request.method === "HEAD" ? false : undefined,
       });
 
       // Transform undici headers (Record<string, string | string[]>) to HeaderBag (Record<string, string>)

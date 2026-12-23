@@ -29,6 +29,7 @@ export {
   UNSIGNED_PAYLOAD,
 } from "./constants";
 export { getCanonicalHeaders } from "./getCanonicalHeaders";
+export { HeaderFormatter } from "./HeaderFormatter";
 export { getCanonicalQuery } from "./getCanonicalQuery";
 export { getPayloadHash } from "./getPayloadHash";
 export { moveHeadersToQuery } from "./moveHeadersToQuery";

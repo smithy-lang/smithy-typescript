@@ -66,7 +66,7 @@ export function bindEndpointMiddleware(getEndpointFromConfig: GetEndpointFromCon
               return instructions;
             },
           },
-          { ...config },
+          config,
           context
         );
 
