@@ -9,6 +9,18 @@ import type { Command } from "./command";
 export type Paginator<T> = AsyncGenerator<T, undefined, unknown>;
 
 /**
+ * A paginator whose `items()` method yields the items of each page.
+ *
+ * @public
+ */
+export type ItemsPaginator<T, I> = Paginator<T> & {
+  /**
+   * Yields each list element or `[key, value]` map entry from the remaining pages.
+   */
+  items(): Paginator<I>;
+};
+
+/**
  * Expected paginator configuration passed to an operation. Services will extend
  * this interface definition and may type client further.
  *
