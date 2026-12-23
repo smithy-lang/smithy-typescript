@@ -5,7 +5,8 @@ import type { AddressInfo } from "node:net";
 import { Readable } from "node:stream";
 import { generate as generatePem } from "@metcoder95/https-pem";
 import { HttpRequest } from "@smithy/core/protocols";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { streamCollector } from "@smithy/core/serde";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
 import { UndiciHttpHandler } from "./undici-http-handler";
 
@@ -144,6 +145,29 @@ describe("UndiciHttpHandler HTTP/1.1 integration", () => {
     expect(response.statusCode).toBe(200);
     const received = await new Response(response.body).text();
     expect(received).toBe("chunk1chunk2chunk3");
+  });
+
+  it("reuses the connection after a HEAD request and skips collecting its body", async () => {
+    let connections = 0;
+    const onConnection = () => connections++;
+    httpServer.on("connection", onConnection);
+    const ownHandler = new UndiciHttpHandler({ dispatcher: { connections: 1 } });
+    try {
+      for (const method of ["HEAD", "HEAD", "GET"]) {
+        const { response } = await ownHandler.handle(createRequest({ method }));
+        expect(response.statusCode).toBe(200);
+        await new Response(response.body).arrayBuffer();
+      }
+      expect(connections).toBe(1);
+
+      const { response } = await ownHandler.handle(createRequest({ method: "HEAD" }));
+      const pipe = vi.spyOn(response.body as Readable, "pipe");
+      expect(await streamCollector(response.body)).toEqual(new Uint8Array(0));
+      expect(pipe).not.toHaveBeenCalled();
+    } finally {
+      httpServer.off("connection", onConnection);
+      ownHandler.destroy();
+    }
   });
 });
 

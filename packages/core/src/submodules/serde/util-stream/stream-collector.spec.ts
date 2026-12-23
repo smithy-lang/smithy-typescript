@@ -1,5 +1,7 @@
+import http, { type IncomingMessage } from "node:http";
+import type { AddressInfo } from "node:net";
 import { Readable, type ReadableOptions } from "node:stream";
-import { describe, expect, test as it } from "vitest";
+import { describe, expect, test as it, vi } from "vitest";
 
 import { streamCollector } from "./stream-collector";
 
@@ -68,5 +70,72 @@ describe("streamCollector (Node)", () => {
     const blob = new Blob([]);
     const result = await streamCollector(blob);
     expect(result).toEqual(new Uint8Array(0));
+  });
+
+  it("returns an ended stream with nothing buffered without piping it", async () => {
+    const stream = new Readable({ read() {} });
+    stream.push(null);
+    const pipe = vi.spyOn(stream, "pipe");
+    const ended = new Promise((r) => stream.once("end", r));
+    expect(await streamCollector(stream)).toEqual(new Uint8Array(0));
+    await ended;
+    expect(pipe).not.toHaveBeenCalled();
+  });
+
+  it("collects a lazy stream that has not pushed its data yet", async () => {
+    const stream = Readable.from([Buffer.from("abc")]);
+    expect(await streamCollector(stream)).toEqual(new Uint8Array([97, 98, 99]));
+  });
+
+  describe("IncomingMessage", () => {
+    const withServer = async (fn: (send: (method: string) => Promise<IncomingMessage>) => Promise<void>) => {
+      const server = http.createServer((req, res) => {
+        res.setHeader("content-length", "5");
+        res.end(req.method === "HEAD" ? undefined : "hello");
+      });
+      await new Promise<void>((r) => server.listen(0, "127.0.0.1", r));
+      const { port } = server.address() as AddressInfo;
+      const agent = new http.Agent({ keepAlive: true, maxSockets: 1 });
+      const send = (method: string) =>
+        new Promise<IncomingMessage>((resolve, reject) =>
+          http
+            .request({ host: "127.0.0.1", port, method, agent }, async (res) => {
+              await new Promise((r) => setImmediate(r));
+              resolve(res);
+            })
+            .on("error", reject)
+            .end()
+        );
+      try {
+        await fn(send);
+      } finally {
+        agent.destroy();
+        await new Promise((r) => server.close(r));
+      }
+    };
+
+    it("ends a complete HEAD response without collecting it, so its socket is reused", async () => {
+      await withServer(async (send) => {
+        const first = await send("HEAD");
+        const socket = first.socket;
+        expect(first.complete).toBe(true);
+        const pipe = vi.spyOn(first, "pipe");
+        const ended = new Promise((r) => first.once("end", r));
+        expect(await streamCollector(first)).toEqual(new Uint8Array(0));
+        await ended;
+        expect(pipe).not.toHaveBeenCalled();
+        const second = await send("HEAD");
+        expect(second.socket).toBe(socket);
+        await streamCollector(second);
+      });
+    });
+
+    it("collects the body of a complete GET response", async () => {
+      await withServer(async (send) => {
+        const res = await send("GET");
+        expect(res.complete).toBe(true);
+        expect(await streamCollector(res)).toEqual(new Uint8Array(Buffer.from("hello")));
+      });
+    });
   });
 });

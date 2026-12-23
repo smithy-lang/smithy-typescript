@@ -7,7 +7,7 @@ import type {
   StaticOperationSchema,
 } from "@smithy/types";
 
-import { operation } from "../schemas/operation";
+import { operationFromStatic } from "../schemas/operation";
 import type { PreviouslyResolved } from "./schema-middleware-types";
 import { createSerdeContext } from "./serdeContext";
 
@@ -21,14 +21,13 @@ export const schemaSerializationMiddleware =
     const { operationSchema } = getSmithyContext(context) as {
       operationSchema: StaticOperationSchema;
     };
-    const [, ns, n, t, i, o] = operationSchema ?? [];
 
     const endpoint = context.endpointV2
       ? async () => toEndpointV1(context.endpointV2!)
       : (config as unknown as EndpointBearer).endpoint!;
 
     const request = await config.protocol.serializeRequest(
-      operation(ns, n, t, i, o),
+      operationFromStatic(operationSchema),
       args.input,
       createSerdeContext(config, context, endpoint)
     );

@@ -15,9 +15,15 @@ export const streamCollector = (stream: Readable | IReadableStream | ReadableStr
   if (isReadableStream(stream)) {
     return collectReadableStream(stream);
   }
+  const nodeStream = stream as Readable & { _readableState?: { ended?: boolean } };
+  // A stream that has pushed its end with nothing buffered, such as a HEAD response, only needs to end to free its socket.
+  // CAUTION: _readableState is a Node internal. Without it, this falls through to the pipe below.
+  if (nodeStream.readableLength === 0 && nodeStream._readableState?.ended) {
+    nodeStream.resume();
+    return Promise.resolve(new Uint8Array());
+  }
   return new Promise((resolve, reject) => {
     const collector = new Collector();
-    const nodeStream = stream as Readable;
     nodeStream.pipe(collector);
     nodeStream.on("error", (err: Error) => {
       collector.end();

@@ -7,7 +7,7 @@ import type {
   StaticOperationSchema,
 } from "@smithy/types";
 
-import { operation } from "../schemas/operation";
+import { operationFromStatic } from "../schemas/operation";
 import type { PreviouslyResolved } from "./schema-middleware-types";
 import { createSerdeContext } from "./serdeContext";
 
@@ -22,11 +22,10 @@ export const schemaDeserializationMiddleware =
     const { operationSchema } = getSmithyContext(context) as {
       operationSchema: StaticOperationSchema;
     };
-    const [, ns, n, t, i, o] = operationSchema ?? [];
 
     try {
       const parsed = await config.protocol.deserializeResponse(
-        operation(ns, n, t, i, o),
+        operationFromStatic(operationSchema),
         createSerdeContext(config, context),
         response
       );

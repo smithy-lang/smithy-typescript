@@ -14,4 +14,10 @@ describe(resolveEndpointConfig.name, () => {
     };
     expect(resolveEndpointConfig(input)).toBe(input);
   });
+
+  it("caches endpoints only when the config says so", () => {
+    const base = { endpointProvider: vi.fn(), urlParser: vi.fn(), region: async () => "us-east-1" };
+    expect(resolveEndpointConfig({ ...base }).cacheEndpoints).toBe(false);
+    expect(resolveEndpointConfig({ ...base, cacheEndpoints: true }).cacheEndpoints).toBe(true);
+  });
 });
