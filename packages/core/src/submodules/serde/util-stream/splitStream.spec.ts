@@ -19,6 +19,19 @@ describe(splitStream.name, () => {
     expect(buffer1).toEqual(new Uint8Array([97, 98, 99, 100]));
     expect(buffer1).toEqual(buffer2);
   });
+  it("should propagate a source error to both branches of a node:Readable split", async () => {
+    const source = new Readable({ read() {} });
+    const [a, b] = await splitStream(source);
+    const failure = new Error("source failed");
+
+    const results = Promise.allSettled([streamCollector(a), streamCollector(b)]);
+    source.push("ab");
+    source.destroy(failure);
+
+    const [r1, r2] = await results;
+    expect(r1).toMatchObject({ status: "rejected", reason: failure });
+    expect(r2).toMatchObject({ status: "rejected", reason: failure });
+  });
   it("should split a web:ReadableStream stream", async () => {
     if (typeof ReadableStream !== "undefined") {
       const inputChunks = [97, 98, 99, 100];
