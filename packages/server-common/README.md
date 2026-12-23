@@ -81,8 +81,9 @@ structure ServiceError {
 
 ## Generating a Schema-Based Server SDK
 
-The `typescript-server-codegen` plugin always generates a schema-based server
-SDK. The generated package uses static operation schemas for routing, serde, and
+Use the `typescript-schema-ssdk-codegen` plugin to generate a schema-based server
+SDK. The plugin enables schema generation automatically. The generated package
+uses static operation schemas for routing, serialization, deserialization, and
 validation.
 
 Add the following to your `smithy-build.json`:
@@ -92,12 +93,12 @@ Add the following to your `smithy-build.json`:
   "version": "1.0",
   "sources": ["models"],
   "maven": {
-    "dependencies": ["software.amazon.smithy.typescript:smithy-typescript-codegen:0.52.0"]
+    "dependencies": ["software.amazon.smithy.typescript:smithy-typescript-codegen:0.56.0"]
   },
   "projections": {
     "server": {
       "plugins": {
-        "typescript-server-codegen": {
+        "typescript-schema-ssdk-codegen": {
           "service": "com.example.greeting#GreetingService",
           "package": "@example/greeting-service-server",
           "packageVersion": "0.0.1"
@@ -115,7 +116,7 @@ smithy build
 ```
 
 The generated server SDK will be in
-`build/smithy/server/typescript-server-codegen/`. It includes:
+`build/smithy/server/typescript-schema-ssdk-codegen/`. It includes:
 
 - **`src/server/GreetingServiceHandler.ts`** — A generated factory and typed
   options requiring handler implementations for every operation. Operation
@@ -152,7 +153,7 @@ export function createGreetingServiceHandler(options: GreetingServiceHandlerOpti
 Build the generated server package:
 
 ```shell
-cd build/smithy/server/typescript-server-codegen
+cd build/smithy/server/typescript-schema-ssdk-codegen
 yarn && yarn build
 ```
 
@@ -166,12 +167,12 @@ From the same Smithy model, you can also generate a client SDK using the
   "version": "1.0",
   "sources": ["models"],
   "maven": {
-    "dependencies": ["software.amazon.smithy.typescript:smithy-typescript-codegen:0.52.0"]
+    "dependencies": ["software.amazon.smithy.typescript:smithy-typescript-codegen:0.56.0"]
   },
   "projections": {
     "server": {
       "plugins": {
-        "typescript-server-codegen": {
+        "typescript-schema-ssdk-codegen": {
           "service": "com.example.greeting#GreetingService",
           "package": "@example/greeting-service-server",
           "packageVersion": "0.0.1"
@@ -689,8 +690,11 @@ const serviceHandler = createGreetingServiceHandler({
         return input;
       },
       modifyBeforeSerialization({ output, operation }) {
-        // Add a computed field to every response
-        return { ...(output as any), servedAt: new Date().toISOString() };
+        // Normalize the modeled greeting before serialization.
+        if (operation === "SayHello" && typeof (output as any).greeting === "string") {
+          return { ...(output as any), greeting: (output as any).greeting.trim() };
+        }
+        return output;
       },
     },
   ],

@@ -1,4 +1,4 @@
-# `@smithy-typescript/server-node`
+# `@smithy/server-node`
 
 This package provides glue code to enable using a server sdk with Node.js.
 
