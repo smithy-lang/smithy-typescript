@@ -79,6 +79,16 @@ describe(HttpProtocol.name, () => {
       expect(request.hostname).toBe("123456789012.api.service.com");
     });
 
+    it.each([
+      ["ABC", "api.service.com", "ABC.api.service.com"],
+      ["abc", "API.SERVICE.COM", "abc.API.SERVICE.COM"],
+    ])("should preserve hostname case when adding %s to %s", (accountId, hostname, expected) => {
+      const request = new HttpRequest({ hostname });
+      const schema = makeOperationSchema("{AccountId}.");
+      protocol.callSetHostPrefix(request, schema, { AccountId: accountId });
+      expect(request.hostname).toBe(expected);
+    });
+
     it("should throw when hostLabel contains invalid characters (slash)", () => {
       const request = new HttpRequest({ hostname: "api.service.com" });
       const schema = makeOperationSchema("{AccountId}.");
