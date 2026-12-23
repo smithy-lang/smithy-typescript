@@ -57,6 +57,7 @@ export function createPaginator<
   PaginationConfigType extends PaginationConfiguration,
   InputType extends object,
   OutputType extends object,
+  ItemType,
 >(
   ClientCtor: any,
   CommandCtor: any,
@@ -64,7 +65,13 @@ export function createPaginator<
   outputTokenName: string,
   pageSizeTokenName?: string,
   itemsPath?: string
-): (config: PaginationConfigType, input: InputType, ...additionalArguments: any[]) => Paginator<OutputType> {
+):
+  | ((config: PaginationConfigType, input: InputType, ...additionalArguments: any[]) => Paginator<OutputType>)
+  | ((
+      config: PaginationConfigType,
+      input: InputType,
+      ...additionalArguments: any[]
+    ) => ItemsPaginator<OutputType, ItemType>) {
   const paginatePages = async function* paginateOperation(
     config: PaginationConfigType,
     input: InputType,
@@ -106,7 +113,7 @@ export function createPaginator<
     config: PaginationConfigType,
     input: InputType,
     ...additionalArguments: any[]
-  ): ItemsPaginator<OutputType, unknown> {
+  ): ItemsPaginator<OutputType, ItemType> {
     const pages = paginatePages(config, input, ...additionalArguments);
     return Object.assign(pages, {
       items: () => paginateItems(pages, itemsPath),
