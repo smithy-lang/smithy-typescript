@@ -1,4 +1,4 @@
-import type { ClientSessionOptions, SecureClientSessionOptions } from "node:http2";
+import type { ClientHttp2Stream, ClientSessionOptions, SecureClientSessionOptions } from "node:http2";
 import { HttpResponse, buildQueryString, type HttpHandler, type HttpRequest } from "@smithy/core/protocols";
 import type { HttpHandlerOptions, Provider, RequestContext } from "@smithy/types";
 
@@ -212,39 +212,50 @@ export class NodeHttp2Handler implements HttpHandler<NodeHttp2HandlerOptions> {
         [constants.HTTP2_HEADER_METHOD]: method,
       });
 
+      // Why this handler cancelled the stream. A response body cut short by that fails with it.
+      let bodyError: Error | undefined;
+
+      const cancelStream = (err: Error) => {
+        // Reject first: close() and destroy() synchronously emit "aborted", whose
+        // handler would otherwise settle the request with a generic error.
+        fulfilled = true;
+        reject(err);
+        bodyError = err;
+        // destroy() on its own would reset the stream with INTERNAL_ERROR.
+        clientHttp2Stream.close(constants.NGHTTP2_CANCEL);
+        clientHttp2Stream.destroy(err);
+        if (useIsolatedSession) {
+          ref.destroy();
+        }
+      };
+
+      const cancelUnlessComplete = (err: Error) => {
+        if (hasReceivedFullBody(clientHttp2Stream) && !useIsolatedSession) {
+          // Nothing was cut short. NO_ERROR keeps body data that has yet to be read, destroy() drops it.
+          clientHttp2Stream.close();
+          rejectWithDestroy(err);
+        } else {
+          cancelStream(err);
+        }
+      };
+
+      const buildTimeoutError = (timeout: number) =>
+        Object.assign(new Error(`Stream timed out because of no activity for ${timeout} ms`), { name: "TimeoutError" });
+
       if (effectiveRequestTimeout) {
         clientHttp2Stream.setTimeout(effectiveRequestTimeout, () => {
-          clientHttp2Stream.close();
-          const timeoutError = new Error(`Stream timed out because of no activity for ${effectiveRequestTimeout} ms`);
-          timeoutError.name = "TimeoutError";
-          rejectWithDestroy(timeoutError);
+          cancelUnlessComplete(buildTimeoutError(effectiveRequestTimeout));
         });
       } else if (defaultSocketTimeout) {
-        // Same stream inactivity timer as requestTimeout above. The difference is how it fails:
-        // requestTimeout close()s the stream, so a body already handed to the caller can end as
-        // if complete. This destroys the stream with the TimeoutError so the body fails with it.
         clientHttp2Stream.setTimeout(defaultSocketTimeout, () => {
-          const timeoutError = new Error(`Stream timed out because of no activity for ${defaultSocketTimeout} ms`);
-          timeoutError.name = "TimeoutError";
-          // Reject first: destroy() synchronously emits "aborted"/"error", whose
-          // handlers would otherwise settle the request with a generic error.
-          fulfilled = true;
-          reject(timeoutError);
-          clientHttp2Stream.destroy(timeoutError);
-          if (useIsolatedSession) {
-            ref.destroy();
-          }
+          cancelStream(buildTimeoutError(defaultSocketTimeout));
         });
         // Re-arm on headers so the body phase gets a fresh inactivity window.
         clientHttp2Stream.once("response", () => clientHttp2Stream.setTimeout(defaultSocketTimeout));
       }
 
       if (abortSignal) {
-        const onAbort = () => {
-          clientHttp2Stream.close();
-          const abortError = buildAbortError(abortSignal);
-          rejectWithDestroy(abortError);
-        };
+        const onAbort = () => cancelUnlessComplete(buildAbortError(abortSignal));
         if (typeof (abortSignal as AbortSignal).addEventListener === "function") {
           // preferred.
           const signal = abortSignal as AbortSignal;
@@ -270,6 +281,23 @@ export class NodeHttp2Handler implements HttpHandler<NodeHttp2HandlerOptions> {
       });
 
       clientHttp2Stream.on("response", (headers) => {
+        if (clientHttp2Stream.destroyed) {
+          // The stream was cut before "response" was emitted, so there is no body to hand out.
+          rejectWithDestroy(clientHttp2Stream.errored ?? buildIncompleteBodyError());
+          return;
+        }
+
+        // Node.js ends the body without an error when the connection closes, when the server
+        // sends RST_STREAM with CANCEL, and when the session is destroyed. A body cut short
+        // would then read as a complete one. A consumer destroying the body is not a failure.
+        const destroyStream = clientHttp2Stream._destroy;
+        clientHttp2Stream._destroy = (err, callback) => {
+          const isCutShort = !hasReceivedFullBody(clientHttp2Stream) && (clientHttp2Stream.closed || session.destroyed);
+          destroyStream.call(clientHttp2Stream, err, (error) => {
+            callback(error ?? bodyError ?? (isCutShort ? buildIncompleteBodyError() : null));
+          });
+        };
+
         const httpResponse = new HttpResponse({
           statusCode: headers[":status"] ?? -1,
           headers: getTransformedHeaders(headers),
@@ -338,3 +366,15 @@ export class NodeHttp2Handler implements HttpHandler<NodeHttp2HandlerOptions> {
     return this.config ?? {};
   }
 }
+
+/**
+ * Whether END_STREAM was received, including when the consumer has yet to read buffered data.
+ * The public `readableEnded` only becomes true after everything was read.
+ */
+const hasReceivedFullBody = (stream: ClientHttp2Stream): boolean => (stream as any)._readableState.ended;
+
+/**
+ * ECONNRESET is what the HTTP/1.1 handler's response body fails with, and is retryable.
+ */
+const buildIncompleteBodyError = (): Error =>
+  Object.assign(new Error("HTTP/2 stream closed before the response body was complete."), { code: "ECONNRESET" });
