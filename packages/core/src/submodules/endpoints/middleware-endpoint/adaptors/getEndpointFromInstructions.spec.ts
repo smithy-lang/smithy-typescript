@@ -7,13 +7,13 @@ describe(getEndpointFromInstructions.name, () => {
     delete process.env.AWS_ENDPOINT_URL;
   });
 
-  it("should set the isCustomEndpoint flag after resolving an externally configured endpoint", async () => {
+  it("should use an externally configured endpoint without mutating the caller's config", async () => {
     process.env.AWS_ENDPOINT_URL = "https://localhost";
 
     const config = {
       serviceId: "service id",
       isCustomEndpoint: false,
-      endpointProvider: vi.fn(),
+      endpointProvider: vi.fn().mockReturnValue({ url: new URL("https://localhost") }),
     };
 
     await getEndpointFromInstructions(
@@ -26,7 +26,11 @@ describe(getEndpointFromInstructions.name, () => {
       config
     );
 
-    expect(config.isCustomEndpoint).toBe(true);
+    expect(config.endpointProvider).toHaveBeenCalledWith(
+      expect.objectContaining({ isCustomEndpoint: true }),
+      undefined
+    );
+    expect(config.isCustomEndpoint).toBe(false);
   });
 
   it("should not use externally configured endpoint if code-level endpoint was set", async () => {

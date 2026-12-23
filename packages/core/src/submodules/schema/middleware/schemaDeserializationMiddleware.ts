@@ -9,6 +9,7 @@ import type {
 
 import { operation } from "../schemas/operation";
 import type { PreviouslyResolved } from "./schema-middleware-types";
+import { createSerdeContext } from "./serdeContext";
 
 /**
  * @internal
@@ -26,10 +27,7 @@ export const schemaDeserializationMiddleware =
     try {
       const parsed = await config.protocol.deserializeResponse(
         operation(ns, n, t, i, o),
-        {
-          ...config,
-          ...context,
-        },
+        createSerdeContext(config, context),
         response
       );
       return {

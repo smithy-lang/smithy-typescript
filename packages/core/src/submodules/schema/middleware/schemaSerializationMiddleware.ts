@@ -9,6 +9,7 @@ import type {
 
 import { operation } from "../schemas/operation";
 import type { PreviouslyResolved } from "./schema-middleware-types";
+import { createSerdeContext } from "./serdeContext";
 
 /**
  * @internal
@@ -26,11 +27,11 @@ export const schemaSerializationMiddleware =
       ? async () => toEndpointV1(context.endpointV2!)
       : (config as unknown as EndpointBearer).endpoint!;
 
-    const request = await config.protocol.serializeRequest(operation(ns, n, t, i, o), args.input, {
-      ...config,
-      ...context,
-      endpoint,
-    });
+    const request = await config.protocol.serializeRequest(
+      operation(ns, n, t, i, o),
+      args.input,
+      createSerdeContext(config, context, endpoint)
+    );
     return next({
       ...args,
       request,

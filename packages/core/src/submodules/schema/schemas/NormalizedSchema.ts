@@ -48,6 +48,9 @@ const anno = {
    * For non-object refs, we use `simpleSchemaCache(N|S)`.
    */
   ns: Symbol.for("@smithy/ns"),
+
+  // key for the cached result of getMemberSchemas on a static structure schema.
+  ms: Symbol.for("@smithy/nor-struct-ms"),
 };
 
 /**
@@ -441,12 +444,23 @@ export class NormalizedSchema implements INormalizedSchema {
    * @returns a map of member names to member schemas (normalized).
    */
   public getMemberSchemas(): Record<string, NormalizedSchema> {
+    const struct = this.getSchema() as StaticStructureSchema & {
+      [anno.ms]?: Record<string, NormalizedSchema>;
+    };
+    const cacheable = this.isStructSchema();
+    const cached = cacheable ? struct[anno.ms] : undefined;
+    if (cached) {
+      return cached;
+    }
     const buffer = {} as any;
     try {
       for (const [k, v] of this.structIterator()) {
         buffer[k] = v;
       }
     } catch (ignored) {}
+    if (cacheable) {
+      struct[anno.ms] = buffer;
+    }
     return buffer;
   }
 

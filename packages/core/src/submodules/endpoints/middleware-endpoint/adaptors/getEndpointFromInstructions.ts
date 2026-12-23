@@ -59,8 +59,13 @@ export function bindGetEndpointFromInstructions(getEndpointFromConfig: GetEndpoi
       }
 
       if (endpointFromConfig) {
-        clientConfig.endpoint = () => Promise.resolve(toEndpointV1(endpointFromConfig!));
-        clientConfig.isCustomEndpoint = true;
+        // Don't mutate input config. If wanting to avoid this copy in the future, use Object.create(config) stored
+        // in a weakmap keyed on config, but also update the Object.assign() in resolveParams.
+        clientConfig = {
+          ...clientConfig,
+          endpoint: () => Promise.resolve(toEndpointV1(endpointFromConfig!)),
+          isCustomEndpoint: true,
+        };
         context?.logger?.debug?.(`@smithy/core/endpoints - resolved endpoint from config: ${endpointFromConfig}`);
       }
     }
