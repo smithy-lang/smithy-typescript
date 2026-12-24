@@ -88,14 +88,17 @@ describe("streamCollector (Node)", () => {
   });
 
   describe("IncomingMessage", () => {
-    const withServer = async (fn: (send: (method: string) => Promise<IncomingMessage>) => Promise<void>) => {
+    const withServer = async (
+      fn: (send: (method: string) => Promise<IncomingMessage>) => Promise<void>,
+      maxSockets = 1
+    ) => {
       const server = http.createServer((req, res) => {
         res.setHeader("content-length", "5");
         res.end(req.method === "HEAD" ? undefined : "hello");
       });
       await new Promise<void>((r) => server.listen(0, "127.0.0.1", r));
       const { port } = server.address() as AddressInfo;
-      const agent = new http.Agent({ keepAlive: true, maxSockets: 1 });
+      const agent = new http.Agent({ keepAlive: true, maxSockets });
       const send = (method: string) =>
         new Promise<IncomingMessage>((resolve, reject) =>
           http
@@ -128,6 +131,17 @@ describe("streamCollector (Node)", () => {
         expect(second.socket).toBe(socket);
         await streamCollector(second);
       });
+    });
+
+    it("frees the socket of a HEAD response before resolving, so the next request reuses it", async () => {
+      await withServer(async (send) => {
+        const first = await send("HEAD");
+        const socket = first.socket;
+        await streamCollector(first);
+        const second = await send("HEAD");
+        expect(second.socket).toBe(socket);
+        await streamCollector(second);
+      }, Infinity);
     });
 
     it("collects the body of a complete GET response", async () => {
