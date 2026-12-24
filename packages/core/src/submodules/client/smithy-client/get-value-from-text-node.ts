@@ -7,16 +7,23 @@ import { hasOwn } from "@smithy/core/transport";
  * @internal
  */
 export const getValueFromTextNode = (obj: any) => {
-  const textNodeName = "#text";
+  if (obj === null || typeof obj !== "object") {
+    return obj;
+  }
 
   for (const key in obj) {
     if (!hasOwn(obj, key)) {
       continue;
     }
-    if (obj[key][textNodeName] !== undefined) {
-      obj[key] = obj[key][textNodeName];
-    } else if (typeof obj[key] === "object" && obj[key] !== null) {
-      obj[key] = getValueFromTextNode(obj[key]);
+    const child = obj[key];
+    if (child === null || typeof child !== "object") {
+      continue;
+    }
+    const text = child["#text"];
+    if (text !== undefined) {
+      obj[key] = text;
+    } else {
+      getValueFromTextNode(child);
     }
   }
 
