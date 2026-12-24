@@ -213,6 +213,56 @@ describe(DefaultRateLimiter.name, () => {
     });
   });
 
+  describe("clock", () => {
+    it("reads time from the clock option instead of Date.now", () => {
+      let now = 5000;
+      const dateNowSpy = vi.spyOn(Date, "now");
+      const rateLimiter = new DefaultRateLimiter({ clock: { now: () => now } });
+
+      rateLimiter.updateClientSendingRate({});
+      now += 1000;
+      vi.mocked(isThrottlingError).mockReturnValueOnce(true);
+      rateLimiter.updateClientSendingRate({});
+
+      expect(dateNowSpy).not.toHaveBeenCalled();
+      expect(rateLimiter["lastTimestamp"]).toBe(6);
+      expect(rateLimiter["lastThrottleTime"]).toBe(6);
+    });
+
+    it("does not go into debt when Date.now steps back and the clock option does not", () => {
+      let wallClock = 1_000_000;
+      let monotonic = 1000;
+      vi.spyOn(Date, "now").mockImplementation(() => wallClock);
+      const rateLimiter = new DefaultRateLimiter({ clock: { now: () => monotonic } });
+
+      // A success while the limiter is still disabled sets the refill timestamp.
+      rateLimiter.updateClientSendingRate({});
+
+      // The system clock is set back 10 s while 1 s of real time passes, then the first throttle arrives.
+      wallClock -= 10_000;
+      monotonic += 1000;
+      vi.mocked(isThrottlingError).mockReturnValueOnce(true);
+      rateLimiter.updateClientSendingRate({});
+
+      expect(rateLimiter["enabled"]).toBe(true);
+      expect(rateLimiter["availableTokens"]).toBeGreaterThanOrEqual(0);
+    });
+
+    it("counts a clock reading of 0 as a time, not as unset", () => {
+      let now = 0;
+      vi.spyOn(Date, "now").mockImplementation(() => now);
+      const rateLimiter = new DefaultRateLimiter();
+      rateLimiter["fillRate"] = 1;
+      rateLimiter["maxCapacity"] = 10;
+
+      rateLimiter["refillTokenBucket"]();
+      now = 2000;
+      rateLimiter["refillTokenBucket"]();
+
+      expect(rateLimiter["availableTokens"]).toBe(2);
+    });
+  });
+
   it("updateClientSendingRate", () => {
     vi.spyOn(Date, "now").mockImplementation(() => 0);
     const rateLimiter = new DefaultRateLimiter();
