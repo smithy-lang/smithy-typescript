@@ -3,6 +3,7 @@ import type {
   HttpRequest as IHttpRequest,
   HttpResponse as IHttpResponse,
   Logger,
+  StaticErrorSchema,
   StaticOperationSchema,
 } from "@smithy/types";
 import { CborServerCodec } from "../CborServerCodec";
@@ -141,9 +142,10 @@ export class SmithyRpcV2CborServerProtocol extends RpcServerProtocol {
   protected override async serializeError<E extends Error>(
     operationSchema: any,
     context: any,
-    error: E
+    error: E,
+    errorSchema?: StaticErrorSchema | null
   ): Promise<IHttpResponse> {
-    const response = await super.serializeError(operationSchema, context, error);
+    const response = await super.serializeError(operationSchema, context, error, errorSchema);
     response.headers["smithy-protocol"] = "rpc-v2-cbor";
     return response;
   }

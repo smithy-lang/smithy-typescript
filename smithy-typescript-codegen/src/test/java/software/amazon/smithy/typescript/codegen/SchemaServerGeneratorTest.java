@@ -64,13 +64,18 @@ public class SchemaServerGeneratorTest {
             model,
             new SymbolVisitor(model, settings)
         );
-        TypeScriptWriter writer = new TypeScriptWriter("./ExampleServiceHandler");
+        TypeScriptWriter writer = new TypeScriptWriter("./src/server/ExampleServiceHandler");
 
         new SchemaServerGenerator(model, service, settings, symbolProvider, writer).generate();
 
         String generated = writer.toString();
         assertTrue(SchemaGenerationAllowlist.allows(service.getId(), settings));
+        assertThat(generated, containsString("import { Echo$, errorTypeRegistries } from \"../schemas/schemas_0\";"));
         assertThat(generated, containsString("export type ExampleServiceHandlerOptions<"));
+        assertThat(
+            generated,
+            containsString("\"handlers\" | \"operationSchemas\" | \"errorTypeRegistries\" | \"protocols\"")
+        );
         assertThat(generated, containsString("Echo: ServerOperation<EchoInput, EchoOutput, Identity, MetricsNative>;"));
         assertThat(generated, containsString("export function createExampleServiceHandler<"));
         assertThat(generated, containsString("return new SchemaServiceHandler<Identity, MetricsNative>({"));
@@ -79,6 +84,7 @@ public class SchemaServerGeneratorTest {
             containsString("validationEnabled: runtimeOptions.validationEnabled ?? true,")
         );
         assertThat(generated, containsString("operationSchemas: OPERATION_SCHEMAS,"));
+        assertThat(generated, containsString("errorTypeRegistries,"));
         assertThat(
             generated,
             containsString(

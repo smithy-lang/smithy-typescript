@@ -1,4 +1,5 @@
 import { checkJsonDepth } from "../checkDocumentDepth";
+import { resolveErrorSchema } from "../error-schema";
 import { SerializationException } from "../../validation/errors";
 import type { ServerProtocol } from "./ServerProtocol";
 import type {
@@ -9,10 +10,11 @@ import type {
   SerdeFunctions,
   ShapeDeserializer,
   ShapeSerializer,
+  StaticErrorSchema,
   StaticOperationSchema,
 } from "@smithy/types";
 import { HttpResponse } from "@smithy/core/protocols";
-import { NormalizedSchema } from "@smithy/core/schema";
+import { NormalizedSchema, type TypeRegistry } from "@smithy/core/schema";
 import type { EventStreamSerde } from "@smithy/core/event-streams";
 import type { SchemaFrameworkException } from "../../validation/errors";
 import { isSchemaFrameworkException } from "../../validation/errors";
@@ -122,14 +124,20 @@ export abstract class HttpServerProtocol
   public async serializeResponse<Output extends object>(
     operationSchema: StaticOperationSchema,
     context: SerdeFunctions,
-    output: Output
+    output: Output,
+    errorTypeRegistries?: readonly TypeRegistry[]
   ): Promise<IHttpResponse> {
     if (isSchemaFrameworkException(output)) {
       return this.serializeFrameworkException(output as unknown as SchemaFrameworkException);
     }
 
     if (output instanceof ServiceException || this.isOperationError(operationSchema, output)) {
-      return this.serializeError(operationSchema, context, output as unknown as Error);
+      return this.serializeError(
+        operationSchema,
+        context,
+        output as unknown as Error,
+        resolveErrorSchema(output, errorTypeRegistries)
+      );
     }
 
     return this.serializeSuccess(operationSchema, context, output);
@@ -152,7 +160,8 @@ export abstract class HttpServerProtocol
   protected abstract serializeError<E extends Error>(
     operationSchema: StaticOperationSchema,
     context: SerdeFunctions,
-    error: E
+    error: E,
+    errorSchema?: StaticErrorSchema | null
   ): Promise<IHttpResponse>;
 
   /**
