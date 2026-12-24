@@ -48,6 +48,14 @@ describe("streamCollector (Node)", () => {
     await expect(streamCollector(stream)).rejects.toThrow("Mock Error");
   });
 
+  it("rejects when the stream has failed before it is collected", async () => {
+    const stream = new ReadFromBuffers({ buffers: [Buffer.from("foo")] });
+    const failed = new Promise((resolve) => stream.once("error", resolve));
+    stream.destroy(new Error("Mock Error"));
+    await failed;
+    await expect(streamCollector(stream)).rejects.toThrow("Mock Error");
+  });
+
   it("collects a ReadableStream into Uint8Array", async () => {
     const stream = new ReadableStream({
       start(controller) {

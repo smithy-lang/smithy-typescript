@@ -37,6 +37,10 @@ export const streamCollector = (stream: Readable | IReadableStream | ReadableStr
       collector.end();
       reject(err);
     });
+    if (nodeStream.errored) {
+      // "error" may have been emitted before the listener was attached, and is only emitted once.
+      reject(nodeStream.errored);
+    }
     collector.on("error", reject);
     collector.on("finish", function (this: Collector) {
       const bytes = concatBytes(this.bufferedBytes);

@@ -1,10 +1,19 @@
 import { hasOwn } from "@smithy/core/transport";
 import { rejects } from "node:assert";
-import http2, { type ClientHttp2Session, type ClientHttp2Stream, type Http2Server, type Http2Stream } from "node:http2";
-import { Duplex } from "node:stream";
+import http2, {
+  type ClientHttp2Session,
+  type ClientHttp2Stream,
+  type Http2Server,
+  type Http2ServerRequest,
+  type Http2ServerResponse,
+  type Http2Stream,
+  type ServerHttp2Stream,
+} from "node:http2";
+import { Duplex, PassThrough } from "node:stream";
 import { promisify } from "node:util";
 import { AbortController as AbortControllerPolyfill } from "@smithy/abort-controller";
 import { HttpRequest, type HttpResponse } from "@smithy/core/protocols";
+import { streamCollector } from "@smithy/core/serde";
 import type { Mutable } from "@smithy/types";
 import getPort, { portNumbers } from "get-port";
 import { afterEach, beforeEach, describe, expect, test as it, vi } from "vitest";
@@ -974,6 +983,261 @@ describe(NodeHttp2Handler.name, () => {
 
       expect(connectSpy).toHaveBeenCalledWith(authority, { maxSessionMemory: 64 });
       handler.destroy();
+    });
+  });
+
+  describe("response body that is cut short", () => {
+    const collect = async (body: any) => Buffer.from(await streamCollector(body)).toString();
+    const iterate = async (body: any) => {
+      let text = "";
+      for await (const chunk of body) {
+        text += chunk;
+      }
+      return text;
+    };
+
+    /**
+     * Sends headers and part of a body, and leaves the response open.
+     * With waitForTrailers, a later close() sends only RST_STREAM. Without it, Node.js
+     * sends END_STREAM first, which makes the body complete.
+     */
+    const respondPartially = (onSent: (stream: ServerHttp2Stream) => void = () => {}) => {
+      mockH2Server.removeAllListeners("request");
+      mockH2Server.on("request", (_: Http2ServerRequest, { stream }: Http2ServerResponse) => {
+        stream.respond({ ":status": 200 }, { waitForTrailers: true });
+        stream.write("partial", () => onSent(stream));
+      });
+    };
+
+    const connectionReset = { code: "ECONNRESET" };
+
+    let serverStream: ServerHttp2Stream;
+
+    describe.each([
+      ["pooled session, collected", { isEventStream: false }, collect],
+      ["isolated session, iterated", { isEventStream: true }, iterate],
+    ])("%s", (_, handlerOptions, read) => {
+      it.each([
+        ["the connection closes", () => serverStream.session!.destroy()],
+        ["the server resets the stream", () => serverStream.close(constants.NGHTTP2_CANCEL)],
+      ])("fails when %s", async (_, cut) => {
+        respondPartially((stream) => (serverStream = stream));
+        nodeH2Handler = new NodeHttp2Handler();
+
+        const { response } = await nodeH2Handler.handle(new HttpRequest(getMockReqOptions()), handlerOptions);
+        response.body.once("data", cut);
+
+        await expect(read(response.body)).rejects.toMatchObject(connectionReset);
+      });
+
+      it.each([
+        ["requestTimeout", { requestTimeout: 1000 }, { name: "TimeoutError" }],
+        ["sessionTimeout", { sessionTimeout: 1000 }, connectionReset],
+      ])("fails when %s elapses", async (_, options, error) => {
+        respondPartially();
+        nodeH2Handler = new NodeHttp2Handler(options);
+
+        const { response } = await nodeH2Handler.handle(new HttpRequest(getMockReqOptions()), handlerOptions);
+
+        await expect(read(response.body)).rejects.toMatchObject(error);
+      });
+
+      it.each([
+        ["a finished upload", () => undefined],
+        ["an unfinished upload", () => new PassThrough()],
+      ])("fails with the abort error and cancels the stream when aborted after %s", async (_, createBody) => {
+        const rstCode = new Promise((resolve) => {
+          respondPartially((stream) => stream.once("close", () => resolve(stream.rstCode)));
+        });
+        const abortController = new AbortController();
+        nodeH2Handler = new NodeHttp2Handler();
+
+        const { response } = await nodeH2Handler.handle(
+          new HttpRequest({ ...getMockReqOptions(), method: "POST", body: createBody() }),
+          { ...handlerOptions, abortSignal: abortController.signal }
+        );
+        response.body.once("data", () => abortController.abort());
+
+        await expect(read(response.body)).rejects.toHaveProperty("name", "AbortError");
+        await expect(rstCode).resolves.toBe(constants.NGHTTP2_CANCEL);
+      });
+
+      it.each([
+        [
+          "the server resets the stream",
+          (stream: ServerHttp2Stream, _: AbortController) => stream.close(constants.NGHTTP2_CANCEL),
+          connectionReset,
+        ],
+        [
+          "the request is aborted",
+          (_: ServerHttp2Stream, abortController: AbortController) => abortController.abort(),
+          { name: "AbortError" },
+        ],
+      ])("fails when %s before it is read", async (_, cut, error) => {
+        const sent = new Promise<ServerHttp2Stream>((resolve) => respondPartially(resolve));
+        const abortController = new AbortController();
+        nodeH2Handler = new NodeHttp2Handler();
+
+        const { response } = await nodeH2Handler.handle(new HttpRequest(getMockReqOptions()), {
+          ...handlerOptions,
+          abortSignal: abortController.signal,
+        });
+        const closed = new Promise((resolve) => response.body.once("close", resolve));
+        cut(await sent, abortController);
+        await closed;
+
+        await expect(read(response.body)).rejects.toMatchObject(error);
+      });
+
+      it("ends quietly when the consumer destroys it", async () => {
+        respondPartially();
+        nodeH2Handler = new NodeHttp2Handler();
+
+        const { response } = await nodeH2Handler.handle(new HttpRequest(getMockReqOptions()), handlerOptions);
+        const onError = vi.fn();
+        response.body.on("error", onError);
+        const closed = new Promise((resolve) => response.body.once("close", resolve));
+        response.body.destroy();
+        await closed;
+
+        expect(onError).not.toHaveBeenCalled();
+      });
+    });
+
+    it("fails when the handler is destroyed", async () => {
+      respondPartially();
+      nodeH2Handler = new NodeHttp2Handler();
+
+      const { response } = await nodeH2Handler.handle(new HttpRequest(getMockReqOptions()));
+      response.body.once("data", () => nodeH2Handler.destroy());
+
+      await expect(collect(response.body)).rejects.toMatchObject(connectionReset);
+    });
+
+    it("rejects the request when the stream is already destroyed on response", async () => {
+      // On a connection that is a JavaScript stream, Node.js processes every frame
+      // of a chunk before it emits "response".
+      const frames = [
+        "000000040000000000", // SETTINGS
+        "00000101040000000188", // HEADERS, :status 200
+        "0000070000000000017061727469616c", // DATA, "partial"
+        "00000403000000000100000008", // RST_STREAM, CANCEL
+      ];
+      let received = "";
+      const connection = new Duplex({
+        read() {},
+        write(chunk, _, callback) {
+          received += chunk.toString("hex");
+          const hasRequestHeaders = /01[02]500000001/.test(received);
+          if (hasRequestHeaders) {
+            received = "";
+            setImmediate(() => connection.push(Buffer.from(frames.join(""), "hex")));
+          }
+          callback();
+        },
+      });
+      nodeH2Handler = new NodeHttp2Handler({ nodeHttp2ConnectOptions: { createConnection: () => connection } });
+
+      await expect(nodeH2Handler.handle(new HttpRequest(getMockReqOptions()))).rejects.toMatchObject(connectionReset);
+
+      nodeH2Handler.destroy();
+    });
+
+    describe("does not fail a body that has fully arrived", () => {
+      /**
+       * When the upload is unfinished and the server has not read any of it, Node.js
+       * sends RST_STREAM right after END_STREAM.
+       */
+      const respondFully = (readUpload = true) => {
+        mockH2Server.removeAllListeners("request");
+        mockH2Server.on("request", (_: Http2ServerRequest, { stream }: Http2ServerResponse) => {
+          if (readUpload) {
+            stream.resume();
+          }
+          stream.respond({ ":status": 200 });
+          stream.end("complete");
+        });
+      };
+
+      it.each([
+        ["a finished upload", () => undefined, true],
+        ["an unfinished upload", () => new PassThrough(), true],
+        ["an unfinished upload and a stream reset", () => new PassThrough(), false],
+      ])("when aborted before it is read, after %s", async (_, createBody, readUpload) => {
+        respondFully(readUpload);
+        const abortController = new AbortController();
+        nodeH2Handler = new NodeHttp2Handler();
+
+        const { response } = await nodeH2Handler.handle(
+          new HttpRequest({ ...getMockReqOptions(), method: "POST", body: createBody() }),
+          { abortSignal: abortController.signal }
+        );
+        await vi.waitFor(() => expect(response.body._readableState.ended).toBe(true));
+        abortController.abort();
+
+        await expect(collect(response.body)).resolves.toBe("complete");
+      });
+
+      it("when requestTimeout elapses before it is read, during an unfinished upload", async () => {
+        respondFully();
+        nodeH2Handler = new NodeHttp2Handler({ requestTimeout: 1000 });
+
+        const { response } = await nodeH2Handler.handle(
+          new HttpRequest({ ...getMockReqOptions(), method: "POST", body: new PassThrough() })
+        );
+        await new Promise((resolve) => response.body.once("timeout", resolve));
+
+        // The upload is stopped without waiting for the body to be read.
+        expect(response.body.closed).toBe(true);
+        await expect(collect(response.body)).resolves.toBe("complete");
+      });
+
+      it.each([
+        ["the request is aborted", undefined],
+        ["requestTimeout elapses", 1000],
+      ])("when %s before it is read, while the upload is blocked", async (_, requestTimeout) => {
+        // The upload is larger than the 64 KiB flow control window and the server stops
+        // reading it, so it never finishes.
+        mockH2Server.removeAllListeners("request");
+        mockH2Server.on("request", (_: Http2ServerRequest, { stream }: Http2ServerResponse) => {
+          stream.once("data", () => {
+            stream.pause();
+            stream.respond({ ":status": 413 });
+            stream.end("complete");
+          });
+        });
+        const abortController = new AbortController();
+        nodeH2Handler = new NodeHttp2Handler({ requestTimeout });
+
+        const { response } = await nodeH2Handler.handle(
+          new HttpRequest({ ...getMockReqOptions(), method: "POST", body: Buffer.alloc(1024 * 1024) }),
+          { abortSignal: abortController.signal }
+        );
+        await vi.waitFor(() => expect(response.body._readableState.ended).toBe(true));
+        if (requestTimeout) {
+          await new Promise((resolve) => response.body.once("timeout", resolve));
+        } else {
+          abortController.abort();
+        }
+        // Gives a reset the time to reach the stream.
+        await new Promise((resolve) => setTimeout(resolve, 100));
+
+        await expect(collect(response.body)).resolves.toBe("complete");
+      });
+    });
+
+    it("fails with the abort error when an isolated session is closed before a full body is read", async () => {
+      const abortController = new AbortController();
+      nodeH2Handler = new NodeHttp2Handler();
+
+      const { response } = await nodeH2Handler.handle(new HttpRequest(getMockReqOptions()), {
+        isEventStream: true,
+        abortSignal: abortController.signal,
+      });
+      await vi.waitFor(() => expect(response.body._readableState.ended).toBe(true));
+      abortController.abort();
+
+      await expect(iterate(response.body)).rejects.toHaveProperty("name", "AbortError");
     });
   });
 
