@@ -1,5 +1,11 @@
 # Change Log
 
+## 4.22.0
+
+### Minor Changes
+
+- 8d5e968: Add `items()` to paginators of operations with a paginated items member.
+
 ## 4.21.0
 
 ### Minor Changes
