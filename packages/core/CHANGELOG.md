@@ -1,5 +1,20 @@
 # Change Log
 
+## 3.44.0
+
+### Minor Changes
+
+- 8d5e968: Add `items()` to paginators of operations with a paginated items member.
+- 736a4ef: performance improvements for core endpoints, schema (de)serialization, and retries
+
+### Patch Changes
+
+- 60b8056: Fix parsing of RFC 850 dates in _parseRfc7231DateTime: accept Wednesday and Saturday, and resolve two-digit years per RFC 7231.
+- 0636e5e: Replace Object.create(null) with plain objects and writeKey.
+- 6cb9562: resolve the empty-stream fast path in streamCollector after the stream ends, so its keep-alive socket is free for the next request
+- Updated dependencies [8d5e968]
+  - @smithy/types@4.22.0
+
 ## 3.43.3
 
 ### Patch Changes
