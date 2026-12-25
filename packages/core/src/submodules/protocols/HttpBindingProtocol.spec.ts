@@ -266,7 +266,7 @@ describe(HttpBindingProtocol.name, () => {
     });
   });
 
-  it("should serialize custom paths in context-provided endpoint", async () => {
+  it.each(["", "/"])("should serialize custom paths in context-provided endpoint (suffix %j)", async (suffix) => {
     const protocol = new StringRestProtocol();
     const request = await protocol.serializeRequest(
       op(
@@ -280,7 +280,7 @@ describe(HttpBindingProtocol.name, () => {
       ),
       {},
       {
-        endpoint: async () => parseUrl("https://localhost/custom"),
+        endpoint: async () => parseUrl(`https://localhost/custom${suffix}`),
       } as any
     );
     expect(request.path).toEqual("/custom/Operation");
