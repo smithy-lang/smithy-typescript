@@ -14,8 +14,8 @@ plugins {
     signing
     checkstyle
     jacoco
-    id("com.github.spotbugs") version "6.3.0"
-    id("org.jreleaser") version "1.21.0"
+    id("com.github.spotbugs") version "6.5.15"
+    id("org.jreleaser") version "1.27.0"
     // spotless 8.x is incompatible with jreleaser 1.x (see https://github.com/jreleaser/jreleaser/issues/1989)
     id("com.diffplug.spotless") version "7.2.1"
 }
@@ -63,7 +63,7 @@ subprojects {
             testImplementation("org.junit.jupiter:junit-jupiter-engine:5.13.4")
             testImplementation("org.junit.jupiter:junit-jupiter-params:5.13.4")
             testImplementation("org.hamcrest:hamcrest:3.0")
-            testImplementation("org.mockito:mockito-junit-jupiter:5.19.0")
+            testImplementation("org.mockito:mockito-junit-jupiter:5.25.0")
             testRuntimeOnly("org.junit.platform:junit-platform-launcher")
         }
 
