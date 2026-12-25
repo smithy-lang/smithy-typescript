@@ -40,13 +40,13 @@
     "@smithy/core": "workspace:^",
     "@smithy/server-common": "workspace:^",
     "@smithy/types": "workspace:^",
-    "@types/aws-lambda": "^8.10.72",
-    "tslib": "^2.6.2"
+    "@types/aws-lambda": "^8.10.166",
+    "tslib": "^2.9.1"
   },
   "devDependencies": {
     "@types/node": "^18.11.9",
     "concurrently": "7.0.0",
-    "downlevel-dts": "0.10.1",
+    "downlevel-dts": "0.11.0",
     "premove": "4.0.0",
     "vitest": "^3.2.1"
   },
