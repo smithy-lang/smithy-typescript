@@ -1,3 +1,4 @@
+import type { TypeRegistry } from "@smithy/core/schema";
 import type { ConfigurableSerdeContext, Logger, SerdeFunctions, StaticOperationSchema } from "@smithy/types";
 
 /**
@@ -42,11 +43,12 @@ export interface ServerProtocol<Request, Response> extends ConfigurableSerdeCont
 
   /**
    * Serializes the operation's output (or error) into a response.
-   * Error handling is done via runtime inspection of the output value.
+   * Protocols can use the service's registries to find the schema for an error.
    */
   serializeResponse<Output extends object>(
     operationSchema: StaticOperationSchema,
     context: SerdeFunctions,
-    output: Output
+    output: Output,
+    errorTypeRegistries?: readonly TypeRegistry[]
   ): Promise<Response>;
 }

@@ -5,8 +5,9 @@
 
 import { NoOpLogger } from "@smithy/core/client";
 import { type HttpRequest, HttpResponse } from "@smithy/core/protocols";
-import type { Logger, MetricsRecorderFactory, StaticOperationSchema } from "@smithy/types";
+import type { TypeRegistry } from "@smithy/core/schema";
 import { hasOwn, writeKey } from "@smithy/core/serde";
+import type { Logger, MetricsRecorderFactory, StaticOperationSchema } from "@smithy/types";
 
 import type { IdentityCaller, RequestIdentity } from "../identity";
 import type { SchemaAuthScheme, SchemaServerInterceptor } from "../interceptors/schema-types";
@@ -50,6 +51,11 @@ export interface SchemaServiceHandlerOptions<
    * Generated operation schemas used for routing, serde, and validation.
    */
   readonly operationSchemas: readonly StaticOperationSchema[];
+
+  /**
+   * Registries that contain the modeled errors for this service.
+   */
+  readonly errorTypeRegistries?: readonly TypeRegistry[];
 
   /**
    * Whether input validation is enabled.
@@ -104,6 +110,7 @@ type MetricsErrorClass = "Error" | "Fault" | "Failure";
 export class SchemaServiceHandler<Identity extends RequestIdentity = RequestIdentity, MetricsNative = unknown> {
   private readonly protocols: readonly ServerProtocol<HttpRequest, HttpResponse>[];
   private readonly operationSchemas: Readonly<Record<string, StaticOperationSchema>>;
+  private readonly errorTypeRegistries?: readonly TypeRegistry[];
   private readonly handlers: Readonly<Record<string, ServerOperation<any, any, Identity, MetricsNative>>>;
   private readonly validationEnabled: boolean;
   private readonly interceptors: readonly SchemaServerInterceptor<Identity, MetricsNative>[];
@@ -142,6 +149,7 @@ export class SchemaServiceHandler<Identity extends RequestIdentity = RequestIden
       operationSchemas[schema[2]] = schema;
     }
     this.operationSchemas = Object.freeze(operationSchemas);
+    this.errorTypeRegistries = options.errorTypeRegistries && Object.freeze([...options.errorTypeRegistries]);
     const handlers: Record<string, ServerOperation<any, any, Identity, MetricsNative>> = {};
     for (const key of Object.keys(options.handlers)) {
       if (key === "__proto__") {
@@ -417,7 +425,8 @@ export class SchemaServiceHandler<Identity extends RequestIdentity = RequestIden
           response = await recordTimed(
             recorder,
             "SerializationTime",
-            () => protocol.serializeResponse(operationDefinition, serdeContext, output as object),
+            () =>
+              protocol.serializeResponse(operationDefinition, serdeContext, output as object, this.errorTypeRegistries),
             warnMetricsFailure
           );
 
@@ -518,7 +527,7 @@ export class SchemaServiceHandler<Identity extends RequestIdentity = RequestIden
     if (protocol) {
       const schema = operationDefinition ?? Object.values(this.operationSchemas)[0];
       if (schema) {
-        return protocol.serializeResponse(schema, createDefaultSerdeContext(), error);
+        return protocol.serializeResponse(schema, createDefaultSerdeContext(), error, this.errorTypeRegistries);
       }
     }
 

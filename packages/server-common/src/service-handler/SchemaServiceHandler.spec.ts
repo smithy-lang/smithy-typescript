@@ -1,5 +1,6 @@
 import { NoOpLogger } from "@smithy/core/client";
 import { HttpRequest, HttpResponse } from "@smithy/core/protocols";
+import { TypeRegistry } from "@smithy/core/schema";
 import type { Logger, MetricsRecorder, RequestOutcome, StaticOperationSchema } from "@smithy/types";
 import { describe, expect, it, vi } from "vitest";
 
@@ -200,6 +201,30 @@ describe("SchemaServiceHandler", () => {
     expect(captured?.identity).toEqual({});
     expect(captured?.logger).toBe(logger);
     expect(captured?.metricsRecorder).toBe(recorder);
+  });
+
+  it("passes each handler's error registries to a shared protocol for returned and thrown errors", async () => {
+    const protocol = new SmithyRpcV2CborServerProtocol({ defaultNamespace: "test.ns" });
+    const serialize = vi.spyOn(protocol, "serializeResponse");
+    const error = new ServiceException({ name: "TestError", $fault: "client" });
+    const returned = TypeRegistry.for("test.returned");
+    const thrown = TypeRegistry.for("test.thrown");
+    const returningHandler = makeHandler({
+      protocols: [protocol],
+      errorTypeRegistries: [returned],
+      handlers: { TestOperation: vi.fn().mockResolvedValue(error) },
+    });
+    const throwingHandler = makeHandler({
+      protocols: [protocol],
+      errorTypeRegistries: [thrown],
+      handlers: { TestOperation: vi.fn().mockRejectedValue(error) },
+    });
+
+    await returningHandler.handle(makeServerRequest());
+    await throwingHandler.handle(makeServerRequest());
+
+    expect(serialize).toHaveBeenNthCalledWith(1, expect.anything(), expect.anything(), error, [returned]);
+    expect(serialize).toHaveBeenNthCalledWith(2, expect.anything(), expect.anything(), error, [thrown]);
   });
 
   describe("logging", () => {

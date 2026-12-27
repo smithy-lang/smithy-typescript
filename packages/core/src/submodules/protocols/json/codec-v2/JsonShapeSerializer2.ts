@@ -90,7 +90,7 @@ export class JsonShapeSerializer2 extends SerdeContextConfig implements ShapeSer
   /**
    * @internal
    */
-  public writeDiscriminatedDocument(schema: Schema, value: unknown): void {
+  public writeDiscriminatedDocument(schema: Schema, value: unknown, typeName?: string): void {
     this.i = 0;
     this.rootSchema = NormalizedSchema.of(schema);
     const ns = this.rootSchema;
@@ -98,7 +98,8 @@ export class JsonShapeSerializer2 extends SerdeContextConfig implements ShapeSer
       // Serialize the struct normally, then inject __type as the first key
       // by shifting the buffer contents after the opening brace.
       this.writeValue(ns, value, undefined);
-      const prefix = `"__type":"${ns.getName(true) ?? "Unknown"}",`;
+      const isEmpty = this.i === 2; // only "{}" was written.
+      const prefix = `"__type":"${typeName ?? ns.getName(true) ?? "Unknown"}"${isEmpty ? "" : ","}`;
       const z = prefix.length;
       this.ensure(z);
       this.json.copyWithin(1 + z, 1, this.i);
@@ -167,9 +168,7 @@ export class JsonShapeSerializer2 extends SerdeContextConfig implements ShapeSer
 
   /**
    * Write a quoted ASCII string with no escape checking.
-   * Used for struct member keys (jsonName or model names) which are
-   * guaranteed to be safe ASCII identifiers. No control chars, quotes,
-   * backslashes, or non-ASCII.
+   * Used for Smithy identifiers and other values known to contain safe ASCII.
    * Ensures extra room for surrounding structural chars (comma, colon).
    */
   protected writeAsciiQuoted(s: string): void {
@@ -471,7 +470,7 @@ export class JsonShapeSerializer2 extends SerdeContextConfig implements ShapeSer
 
     // Track written keys (both source member names and target json names)
     // so we can handle __type document members below.
-    const hasType = typeof value.__type === "string";
+    const hasType = !this.settings.modeledMembersOnly && typeof value.__type === "string";
     let writtenKeys: Set<string> | undefined;
     if (hasType) {
       writtenKeys = new Set();
@@ -489,12 +488,15 @@ export class JsonShapeSerializer2 extends SerdeContextConfig implements ShapeSer
       }
       wroteAny = true;
 
-      const targetKey = this.settings.jsonName ? (memberSchema.getMergedTraits().jsonName ?? memberName) : memberName;
-      if (writtenKeys) {
-        writtenKeys.add(memberName);
-        writtenKeys.add(targetKey);
+      const jsonName = this.settings.jsonName ? memberSchema.getMergedTraits().jsonName : undefined;
+      writtenKeys?.add(memberName);
+      if (jsonName === undefined) {
+        this.writeAsciiQuoted(memberName);
+      } else {
+        this.writeJsonString(jsonName);
+        this.ensure(1);
+        writtenKeys?.add(jsonName);
       }
-      this.writeAsciiQuoted(targetKey);
       this.json[this.i++] = COLON;
       this.writeValue(memberSchema, item, ns);
     }
@@ -503,10 +505,10 @@ export class JsonShapeSerializer2 extends SerdeContextConfig implements ShapeSer
       const { $unknown } = value as any;
       if (Array.isArray($unknown)) {
         const [k, v] = $unknown;
-        this.writeAsciiQuoted(k);
+        this.writeJsonString(k);
         this.ensure(1);
         this.json[this.i++] = COLON;
-        this.writeValue(15 satisfies DocumentSchema, v, ns);
+        this.writeValue(15 satisfies DocumentSchema, v, undefined);
       }
     } else if (hasType) {
       // Write extra document members not covered by the struct schema.

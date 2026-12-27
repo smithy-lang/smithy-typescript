@@ -1,5 +1,6 @@
-import { NormalizedSchema, TypeRegistry } from "@smithy/core/schema";
-import type { StaticErrorSchema } from "@smithy/types";
+import { NormalizedSchema } from "@smithy/core/schema";
+
+import { resolveErrorSchema } from "./error-schema";
 
 type ErrorStatus = {
   readonly $fault?: "client" | "server";
@@ -7,30 +8,6 @@ type ErrorStatus = {
     readonly httpStatusCode?: number;
   };
   readonly statusCode?: number;
-};
-
-const isStaticErrorSchema = (schema: unknown): schema is StaticErrorSchema => Array.isArray(schema) && schema[0] === -3;
-
-const getModeledErrorStatusCode = (error: object): number | undefined => {
-  for (const registry of TypeRegistry.registries.values()) {
-    const errorSchema = registry.find((schema) => {
-      if (!isStaticErrorSchema(schema)) {
-        return false;
-      }
-
-      const errorConstructor = registry.getErrorCtor(schema);
-      return typeof errorConstructor === "function" && errorConstructor.prototype?.isPrototypeOf(error);
-    });
-
-    if (isStaticErrorSchema(errorSchema)) {
-      const httpError = NormalizedSchema.of(errorSchema).getOwnTraits().httpError;
-      if (typeof httpError === "number") {
-        return httpError;
-      }
-    }
-  }
-
-  return undefined;
 };
 
 /**
@@ -42,16 +19,18 @@ const getModeledErrorStatusCode = (error: object): number | undefined => {
  *
  * @internal
  */
-export const resolveErrorStatusCode = (error: unknown): number => {
-  if (error === null || (typeof error !== "object" && typeof error !== "function")) {
-    return 500;
+export const resolveErrorStatusCode = (
+  error: unknown,
+  schema = error !== null && typeof error === "object" ? resolveErrorSchema(error) : undefined
+): number => {
+  const status = error as ErrorStatus | undefined;
+  const runtimeStatus = status?.$metadata?.httpStatusCode ?? status?.statusCode;
+  if (typeof runtimeStatus === "number") {
+    return runtimeStatus;
   }
-
-  const errorStatus = error as ErrorStatus;
-  return (
-    errorStatus.$metadata?.httpStatusCode ??
-    errorStatus.statusCode ??
-    getModeledErrorStatusCode(error) ??
-    (errorStatus.$fault === "client" ? 400 : 500)
-  );
+  const traits = schema ? NormalizedSchema.of(schema).getOwnTraits() : undefined;
+  if (typeof traits?.httpError === "number") {
+    return traits.httpError;
+  }
+  return (status?.$fault ?? traits?.error) === "client" ? 400 : 500;
 };

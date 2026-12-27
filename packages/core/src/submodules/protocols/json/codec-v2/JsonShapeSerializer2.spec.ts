@@ -2,6 +2,7 @@ import { NumericValue } from "@smithy/core/serde";
 import type {
   StaticSimpleSchema,
   StaticStructureSchema,
+  StaticUnionSchema,
   TimestampDateTimeSchema,
   TimestampEpochSecondsSchema,
   TimestampHttpDateSchema,
@@ -35,6 +36,19 @@ describe(JsonShapeSerializer2.name, () => {
     it("serializes an empty struct", () => {
       serializer.write(widget, {});
       expect(decode(serializer.flush())).toEqual("{}");
+    });
+
+    it("omits undeclared properties of values with __type when modeledMembersOnly is set", () => {
+      const inner = [3, "test", "Inner", 0, ["id"], [0]] satisfies StaticStructureSchema;
+      const outer = [3, "test", "Outer", 0, ["id", "inner"], [0, () => inner]] satisfies StaticStructureSchema;
+      const value = { __type: "a", id: "1", extra: "x", inner: { __type: "b", id: "2", extra: "y" } };
+      const modeledSerializer = new JsonShapeSerializer2({ ...settings, modeledMembersOnly: true });
+
+      modeledSerializer.write(outer, value);
+      expect(JSON.parse(decode(modeledSerializer.flush()))).toEqual({ id: "1", inner: { id: "2" } });
+
+      serializer.write(outer, value);
+      expect(JSON.parse(decode(serializer.flush()))).toEqual(value);
     });
 
     it("serializes a struct with blob, timestamp, bigint, bigdecimal", () => {
@@ -95,6 +109,16 @@ describe(JsonShapeSerializer2.name, () => {
   // ─── String escaping ──────────────────────────────────────────────────────
 
   describe("string escaping", () => {
+    it("encodes a JSON member alias as an escaped UTF-8 string", () => {
+      const alias = 'café "menu"\\\n';
+      const schema: StaticStructureSchema = [3, "test", "Order", 0, ["name"], [[0, { jsonName: alias }]]];
+
+      serializer.write(schema, { name: "lunch" });
+
+      const json = new TextDecoder("utf-8", { fatal: true }).decode(serializer.flush());
+      expect(JSON.parse(json)).toEqual({ [alias]: "lunch" });
+    });
+
     it("escapes all JSON control characters", () => {
       const docSchema = 15;
       const data = {
@@ -271,6 +295,11 @@ describe(JsonShapeSerializer2.name, () => {
     it("serializes NaN as quoted string", () => {
       serializer.write(widget, { scalar: NaN });
       expect(JSON.parse(decode(serializer.flush()))).toEqual({ scalar: "NaN" });
+    });
+
+    it("serializes nonfinite list values as strings", () => {
+      serializer.write([1, "test", "Numbers", 0, 1], [0, Infinity, -Infinity, NaN, 1]);
+      expect(decode(serializer.flush())).toBe('[0,"Infinity","-Infinity","NaN",1]');
     });
 
     it("serializes bigint as raw numeric literal", () => {
@@ -453,6 +482,25 @@ describe(JsonShapeSerializer2.name, () => {
   // ─── Union serialization ──────────────────────────────────────────────────
 
   describe("union serialization", () => {
+    it.each([
+      [true, "caption"],
+      [false, "label"],
+    ] as const)("writes an unknown variant with a declared wire name when jsonName is %s", (jsonName, wireName) => {
+      const choice: StaticUnionSchema = [4, "test", "Choice", 0, ["label"], [[0, { jsonName: "caption" }]]];
+      const writer = new JsonShapeSerializer2({ ...settings, jsonName });
+
+      writer.write(choice, { $unknown: [wireName, "example"] });
+      expect(JSON.parse(decode(writer.flush()))).toEqual({ [wireName]: "example" });
+    });
+
+    it("preserves the wire name and a null document value in an unknown variant", () => {
+      const key = 'café "order"';
+      serializer.write(unionStruct, { union: { $unknown: [key, null] } });
+
+      const json = new TextDecoder("utf-8", { fatal: true }).decode(serializer.flush());
+      expect(JSON.parse(json)).toEqual({ union: { [key]: null } });
+    });
+
     it("serializes $unknown union members", () => {
       serializer.write(unionStruct, {
         union: {
@@ -528,6 +576,16 @@ describe(JsonShapeSerializer2.name, () => {
   // ─── writeDiscriminatedDocument ───────────────────────────────────────────
 
   describe("writeDiscriminatedDocument", () => {
+    it("writes valid JSON for a struct without members", () => {
+      serializer.writeDiscriminatedDocument([3, "ns", "Empty", 0, [], []], {});
+      expect(decode(serializer.flush())).toEqual(`{"__type":"ns#Empty"}`);
+    });
+
+    it("uses the given type name", () => {
+      serializer.writeDiscriminatedDocument([3, "ns", "Item", 0, ["id"], [0]], { id: "1" }, "Item");
+      expect(decode(serializer.flush())).toEqual(`{"__type":"Item","id":"1"}`);
+    });
+
     it("injects __type as the first key", () => {
       const schema = [3, "com.example", "MyShape", 0, ["name", "age"], [0, 1]] satisfies StaticStructureSchema;
       serializer.writeDiscriminatedDocument(schema, { name: "Alice", age: 30 });
@@ -686,20 +744,13 @@ describe(JsonShapeSerializer2.name, () => {
         jsonName: false,
         timestampFormat: { default: 7 satisfies TimestampEpochSecondsSchema, useTrait: true },
       });
-      const simpleStruct: StaticStructureSchema = [3, "ns", "SimpleStruct", 0, ["name", "value"], [0, 0]];
       const data = {
         __type: "ns#NoRename",
-        name: "Dave",
-        value: "test",
+        firstName: "Dave",
         unknownField: "mystery",
       };
-      noJsonSerializer.write(simpleStruct, data);
-      const result = JSON.parse(decode(noJsonSerializer.flush()));
-
-      expect(result.__type).toEqual("ns#NoRename");
-      expect(result.name).toEqual("Dave");
-      expect(result.value).toEqual("test");
-      expect(result.unknownField).toEqual("mystery");
+      noJsonSerializer.write(structWithJsonNames, data);
+      expect(JSON.parse(decode(noJsonSerializer.flush()))).toEqual(data);
     });
   });
 
