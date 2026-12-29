@@ -5,6 +5,7 @@ import { Duplex } from "node:stream";
 import { promisify } from "node:util";
 import { AbortController as AbortControllerPolyfill } from "@smithy/abort-controller";
 import { HttpRequest, type HttpResponse } from "@smithy/core/protocols";
+import { isTransientError } from "@smithy/core/retry";
 import type { Mutable } from "@smithy/types";
 import getPort, { portNumbers } from "get-port";
 import { afterEach, beforeEach, describe, expect, test as it, vi } from "vitest";
@@ -658,6 +659,25 @@ describe(NodeHttp2Handler.name, () => {
       "message",
       `Frame type id TYPE in stream id ID has failed with code CODE.`
     );
+  });
+
+  it.each([
+    [1, true],
+    [0, false],
+  ])("frameError of type %s is marked retryable: %s", async (frameType, retryable) => {
+    nodeH2Handler = new NodeHttp2Handler();
+    await nodeH2Handler.handle(new HttpRequest(getMockReqOptions()), {});
+    const session: ClientHttp2Session = getFirstSession(nodeH2Handler, authority).deref();
+    const fakeStream = new Duplex() as ClientHttp2Stream;
+    vi.spyOn(session, "request").mockImplementation(() => fakeStream);
+    getConnectionPools(nodeH2Handler).set(authority, new NodeHttp2ConnectionPool([session]));
+    timing.setTimeout(() => {
+      fakeStream.emit("frameError", frameType, 2, 3);
+    }, 0);
+
+    const error = await nodeH2Handler.handle(new HttpRequest({ ...getMockReqOptions() }), {}).catch((e) => e);
+    expect(error.$retryable).toEqual(retryable ? { throttling: false } : undefined);
+    expect(isTransientError(error)).toBe(retryable);
   });
 
   describe("per-request requestTimeout", () => {
