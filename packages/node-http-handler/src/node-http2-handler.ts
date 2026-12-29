@@ -11,6 +11,8 @@ import { writeRequestBody } from "./write-request-body";
 
 const { constants } = node_http2;
 
+const HTTP2_FRAME_TYPE_HEADERS = 1;
+
 /**
  * Represents the http2 options that can be passed to a node http2 client.
  * @public
@@ -258,7 +260,14 @@ export class NodeHttp2Handler implements HttpHandler<NodeHttp2HandlerOptions> {
 
       // Set up handlers for errors
       clientHttp2Stream.on("frameError", (type: number, code: number, id: number) => {
-        rejectWithDestroy(new Error(`Frame type id ${type} in stream id ${id} has failed with code ${code}.`));
+        const error: Error & { $retryable?: { throttling?: boolean } } = new Error(
+          `Frame type id ${type} in stream id ${id} has failed with code ${code}.`
+        );
+        // A failed HEADERS frame (type 1) means the server never saw the request.
+        if (type === HTTP2_FRAME_TYPE_HEADERS) {
+          error.$retryable = { throttling: false };
+        }
+        rejectWithDestroy(error);
       });
       clientHttp2Stream.on("error", rejectWithDestroy);
       clientHttp2Stream.on("aborted", () => {
