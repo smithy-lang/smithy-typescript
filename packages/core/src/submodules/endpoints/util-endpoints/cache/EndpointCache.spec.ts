@@ -1,6 +1,7 @@
 import { describe, expect, test as it } from "vitest";
 
 import { EndpointCache } from "./EndpointCache";
+import { ENDPOINT_KEY_HINT } from "./endpointKeyHint";
 
 describe(EndpointCache.name, () => {
   const endpoint1: any = {};
@@ -95,5 +96,40 @@ describe(EndpointCache.name, () => {
 
     expect(cache.get({ A: "b", B: "b1" }, () => endpoint2)).toBe(endpoint2);
     expect(cache.size()).toEqual(size + 1);
+  });
+
+  describe("key hints", () => {
+    const names = ["Bucket", "Key"];
+    const hinted = (prefix: string, Bucket: string, Key: string, extra: Record<string, unknown> = {}) => ({
+      Bucket,
+      Key,
+      ...extra,
+      [ENDPOINT_KEY_HINT]: { prefix, names, values: [Bucket, Key] },
+    });
+
+    it("keys on the cache parameters among the hinted values and keeps clients apart by prefix", () => {
+      const cache = new EndpointCache({ size: 50, params: ["Bucket", "Region"] });
+
+      expect(cache.get(hinted("us", "a", "k1"), () => endpoint1)).toBe(endpoint1);
+      expect(cache.get(hinted("us", "a", "k2"), () => endpoint2)).toBe(endpoint1);
+      expect(cache.get(hinted("eu", "a", "k1"), () => endpoint2)).toBe(endpoint2);
+      expect(cache.size()).toEqual(2);
+    });
+
+    it("falls back to hashing when a parameter no longer has the hinted value", () => {
+      const cache = new EndpointCache({ size: 50, params: ["Bucket", "Region"] });
+      const params: any = hinted("us", "a", "k", { Region: "r" });
+      params.Bucket = "changed";
+
+      expect(cache.get(params, () => endpoint1)).toBe(endpoint1);
+      expect(cache.get({ Bucket: "changed", Region: "r" }, () => endpoint2)).toBe(endpoint1);
+    });
+
+    it("bypasses the hint when a value includes the cache key delimiter", () => {
+      const cache = new EndpointCache({ size: 50, params: ["Bucket"] });
+
+      expect(cache.get(hinted("us", "a|;b", "k"), () => endpoint1)).toBe(endpoint1);
+      expect(cache.size()).toEqual(0);
+    });
   });
 });

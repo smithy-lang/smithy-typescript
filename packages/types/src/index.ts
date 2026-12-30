@@ -180,7 +180,7 @@ export type {
   Step,
   Terminalware,
 } from "./middleware";
-export type { PaginationConfiguration, Paginator } from "./pagination";
+export type { ItemsPaginator, PaginationConfiguration, Paginator } from "./pagination";
 export { IniSectionType } from "./profile";
 export type { IniSection, ParsedIniData, Profile, SharedConfigFiles } from "./profile";
 export type { MetadataBearer, ResponseMetadata } from "./response";

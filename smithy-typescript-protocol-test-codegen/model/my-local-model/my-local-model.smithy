@@ -138,6 +138,7 @@ service XYZService {
     version: "1.0"
     operations: [
         GetNumbers
+        ListFacets
         TradeEventStream
         PublishEvents
         SubscribeToEvents
@@ -628,4 +629,33 @@ structure ConstrainedAddress {
     /// State abbreviation must be exactly 2 characters.
     @length(min: 2, max: 2)
     state: String
+}
+
+@paginated(inputToken: "nextToken", outputToken: "nextToken", items: "facets")
+@readonly
+@http(method: "POST", uri: "/list-facets", code: 200)
+operation ListFacets {
+    input: ListFacetsInput
+    output: ListFacetsOutput
+}
+
+@input
+structure ListFacetsInput {
+    nextToken: String
+}
+
+@output
+structure ListFacetsOutput {
+    nextToken: String
+    facets: FacetCounts
+}
+
+map FacetCounts {
+    key: FacetName
+    value: Integer
+}
+
+enum FacetName {
+    COLOR
+    SIZE
 }

@@ -29,8 +29,12 @@ export class NodeHttp2ConnectionPool implements ConnectionPool<ClientHttp2Sessio
   public poll(): ClientHttp2SessionRef | undefined {
     let cleanup = false;
     for (const session of this.sessions) {
-      if (session.deref().destroyed) {
+      const h2 = session.deref();
+      if (h2.destroyed) {
         cleanup = true;
+        continue;
+      }
+      if (h2.closed || h2.socket?.destroyed || h2.socket?.writable === false) {
         continue;
       }
       if (!this.maxConcurrency || session.useCount() < this.maxConcurrency) {

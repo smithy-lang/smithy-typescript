@@ -340,3 +340,91 @@ describe(createPaginator.name, () => {
     expect(config.withCommand).toHaveBeenCalledWith(expect.any(CommandObjectToken));
   });
 });
+
+describe("createPaginator items()", () => {
+  class ItemsCommand {
+    public constructor(public input: any) {}
+  }
+  const clientOf = (...pages: any[]): any => {
+    class ItemsClient {
+      public calls = 0;
+      async send() {
+        return pages[this.calls++];
+      }
+    }
+    return new ItemsClient();
+  };
+  const paginatorFor = (client: any, itemsPath: string) =>
+    createPaginator<PaginationConfiguration, { inToken?: string }, any, any>(
+      client.constructor,
+      ItemsCommand,
+      "inToken",
+      "outToken",
+      undefined,
+      itemsPath
+    );
+  const collect = async <T>(gen: AsyncIterable<T>): Promise<T[]> => {
+    const out: T[] = [];
+    for await (const item of gen) {
+      out.push(item);
+    }
+    return out;
+  };
+
+  it("yields list elements across pages", async () => {
+    const client = clientOf({ items: [1, 2], outToken: "a" }, { items: [3] });
+    expect(await collect(paginatorFor(client, "items")({ client }, {}).items())).toEqual([1, 2, 3]);
+  });
+
+  it("resolves a nested path", async () => {
+    const client = clientOf({ a: { b: ["x"] }, outToken: "t" }, { a: { b: ["y"] } });
+    expect(await collect(paginatorFor(client, "a.b")({ client }, {}).items())).toEqual(["x", "y"]);
+  });
+
+  it("skips pages with a missing, null or empty items member", async () => {
+    const client = clientOf(
+      { items: [1], outToken: "a" },
+      { outToken: "b" },
+      { items: null, outToken: "c" },
+      { items: [], outToken: "d" },
+      { items: [2] }
+    );
+    expect(await collect(paginatorFor(client, "items")({ client }, {}).items())).toEqual([1, 2]);
+  });
+
+  it("yields [key, value] entries for a map", async () => {
+    const client = clientOf({ items: { a: 1, b: null }, outToken: "t" }, { items: { c: 3 } });
+    expect(await collect(paginatorFor(client, "items")({ client }, {}).items())).toEqual([
+      ["a", 1],
+      ["b", null],
+      ["c", 3],
+    ]);
+  });
+
+  it("stops requesting pages when the consumer breaks", async () => {
+    const client = clientOf({ items: [1, 2], outToken: "a" }, { items: [3] });
+    for await (const _ of paginatorFor(client, "items")({ client }, {}).items()) {
+      break;
+    }
+    expect(client.calls).toBe(1);
+  });
+
+  it("continues from the current page when pages were already read", async () => {
+    const client = clientOf({ items: [1], outToken: "a" }, { items: [2], outToken: "b" }, { items: [3] });
+    const paginator = paginatorFor(client, "items")({ client }, {});
+    await paginator.next();
+    expect(await collect(paginator.items())).toEqual([2, 3]);
+  });
+
+  it("still yields pages", async () => {
+    const client = clientOf({ items: [1], outToken: "a" }, { items: [2] });
+    const pages = await collect(paginatorFor(client, "items")({ client }, {}));
+    expect(pages.map((p: any) => p.items)).toEqual([[1], [2]]);
+  });
+
+  it("has no items() without an items path", async () => {
+    const client = clientOf({});
+    const paginate = createPaginator(client.constructor, ItemsCommand, "inToken", "outToken");
+    expect("items" in paginate({ client } as any, {})).toBe(false);
+  });
+});

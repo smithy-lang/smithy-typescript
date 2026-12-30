@@ -3,6 +3,7 @@ export * from "./CamelCaseOperationCommand";
 export * from "./GetNumbersCommand";
 export * from "./HostPrefixOperationCommand";
 export * from "./HttpLabelCommandCommand";
+export * from "./ListFacetsCommand";
 export * from "./PublishEventsCommand";
 export * from "./SubscribeToEventsCommand";
 export * from "./TradeEventStreamCommand";

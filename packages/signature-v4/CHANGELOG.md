@@ -1,5 +1,21 @@
 # Change Log
 
+## 5.8.0
+
+### Minor Changes
+
+- 736a4ef: performance improvements for core endpoints, schema (de)serialization, and retries
+
+### Patch Changes
+
+- Updated dependencies [8d5e968]
+- Updated dependencies [60b8056]
+- Updated dependencies [736a4ef]
+- Updated dependencies [0636e5e]
+- Updated dependencies [6cb9562]
+  - @smithy/core@3.44.0
+  - @smithy/types@4.22.0
+
 ## 5.7.6
 
 ### Patch Changes

@@ -85,10 +85,10 @@ describe(schemaDeserializationMiddleware.name, () => {
     expect(mockDeserializer).toHaveBeenCalledTimes(1);
     expect(mockDeserializer).toHaveBeenCalledWith(
       {},
-      {
+      expect.objectContaining({
         ...mockOptions,
         __smithy_context: {},
-      },
+      }),
       mockNextResponse.response
     );
   });

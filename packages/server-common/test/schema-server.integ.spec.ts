@@ -70,6 +70,9 @@ describe("Multi-protocol schema SSDK over HTTP", () => {
       async HttpLabelCommand(_input) {
         return {};
       },
+      async ListFacets(_input) {
+        return {};
+      },
       async HostPrefixOperation(_input) {
         return {};
       },
@@ -502,6 +505,9 @@ describe("Multi-protocol schema SSDK over HTTP", () => {
             return {};
           },
           async HttpLabelCommand() {
+            return {};
+          },
+          async ListFacets() {
             return {};
           },
           async HostPrefixOperation() {
@@ -970,6 +976,9 @@ describe("Multi-protocol schema SSDK over HTTP", () => {
             return { token: input.token ?? "empty" };
           },
           async HttpLabelCommand() {
+            return {};
+          },
+          async ListFacets() {
             return {};
           },
           async HostPrefixOperation() {

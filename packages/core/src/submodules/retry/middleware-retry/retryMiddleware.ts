@@ -54,7 +54,7 @@ export function bindRetryMiddleware(isStreamingPayload: IsStreamingPayload) {
         retryStrategy = retryStrategy as RetryStrategyV2;
         const retryTokenScope = (context["partition_id"] ?? "") + (context.__retryLongPoll ? ":longpoll" : "");
         let retryToken: RetryToken = await race(retryStrategy.acquireInitialRetryToken(retryTokenScope), abortSignal);
-        let lastError: SdkError = new Error();
+        let lastError: SdkError;
         let attempts = 0;
         let totalRetryDelay = 0;
         const { request } = args;

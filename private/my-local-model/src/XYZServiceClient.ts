@@ -54,6 +54,7 @@ import type {
   HostPrefixOperationCommandOutput,
 } from "./commands/HostPrefixOperationCommand";
 import type { HttpLabelCommandCommandInput, HttpLabelCommandCommandOutput } from "./commands/HttpLabelCommandCommand";
+import type { ListFacetsCommandInput, ListFacetsCommandOutput } from "./commands/ListFacetsCommand";
 import type { PublishEventsCommandInput, PublishEventsCommandOutput } from "./commands/PublishEventsCommand";
 import type {
   SubscribeToEventsCommandInput,
@@ -87,6 +88,7 @@ export type ServiceInputTypes =
   | GetNumbersCommandInput
   | HostPrefixOperationCommandInput
   | HttpLabelCommandCommandInput
+  | ListFacetsCommandInput
   | PublishEventsCommandInput
   | SubscribeToEventsCommandInput
   | TradeEventStreamCommandInput
@@ -101,6 +103,7 @@ export type ServiceOutputTypes =
   | GetNumbersCommandOutput
   | HostPrefixOperationCommandOutput
   | HttpLabelCommandCommandOutput
+  | ListFacetsCommandOutput
   | PublishEventsCommandOutput
   | SubscribeToEventsCommandOutput
   | TradeEventStreamCommandOutput

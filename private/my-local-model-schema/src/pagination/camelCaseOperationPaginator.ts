@@ -1,6 +1,6 @@
 // smithy-typescript generated code
 import { createPaginator } from "@smithy/core";
-import type { Paginator } from "@smithy/types";
+import type { ItemsPaginator } from "@smithy/types";
 
 import {
   CamelCaseOperationCommand,
@@ -17,8 +17,9 @@ export const paginatecamelCaseOperation: (
   config: XYZServicePaginationConfiguration,
   input: CamelCaseOperationCommandInput,
   ...rest: any[]
-) => Paginator<CamelCaseOperationCommandOutput> = createPaginator<
+) => ItemsPaginator<CamelCaseOperationCommandOutput, NonNullable<CamelCaseOperationCommandOutput["results"]>[number]> = createPaginator<
   XYZServicePaginationConfiguration,
   CamelCaseOperationCommandInput,
-  CamelCaseOperationCommandOutput
->(XYZServiceClient, CamelCaseOperationCommand, "token", "token", "");
+  CamelCaseOperationCommandOutput,
+  NonNullable<CamelCaseOperationCommandOutput["results"]>[number]
+>(XYZServiceClient, CamelCaseOperationCommand, "token", "token", "", "results");

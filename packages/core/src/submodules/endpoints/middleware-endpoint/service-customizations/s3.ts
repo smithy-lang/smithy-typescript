@@ -5,19 +5,20 @@ import type { EndpointParameters } from "@smithy/types";
  */
 export const resolveParamsForS3 = async (endpointParams: EndpointParameters) => {
   const bucket = (endpointParams?.Bucket as string) || "";
+  const traits = getBucketTraits(bucket);
 
   if (typeof endpointParams.Bucket === "string") {
-    endpointParams.Bucket = bucket.replace(/#/g, encodeURIComponent("#")).replace(/\?/g, encodeURIComponent("?"));
+    endpointParams.Bucket = traits.encoded;
   }
 
-  if (isArnBucketName(bucket)) {
+  if (traits.isArn) {
     if (endpointParams.ForcePathStyle === true) {
       throw new Error("Path-style addressing cannot be used with ARN buckets");
     }
   } else if (
-    !isDnsCompatibleBucketName(bucket) ||
-    (bucket.indexOf(".") !== -1 && !String(endpointParams.Endpoint).startsWith("http:")) ||
-    bucket.toLowerCase() !== bucket ||
+    !traits.isDnsCompatible ||
+    (traits.hasDot && !String(endpointParams.Endpoint).startsWith("http:")) ||
+    traits.hasUpperCase ||
     bucket.length < 3
   ) {
     endpointParams.ForcePathStyle = true;
@@ -31,6 +32,39 @@ export const resolveParamsForS3 = async (endpointParams: EndpointParameters) => 
 
   return endpointParams;
 };
+
+interface BucketTraits {
+  encoded: string;
+  isArn: boolean;
+  isDnsCompatible: boolean;
+  hasDot: boolean;
+  hasUpperCase: boolean;
+}
+
+const MAX_BUCKET_TRAITS = 200;
+const bucketTraits = new Map<string, BucketTraits>();
+
+/**
+ * The traits depend only on the bucket name, which repeats across requests.
+ * An invalid ARN throws and is not saved.
+ */
+function getBucketTraits(bucket: string): BucketTraits {
+  let traits = bucketTraits.get(bucket);
+  if (!traits) {
+    traits = {
+      encoded: bucket.replace(/#/g, encodeURIComponent("#")).replace(/\?/g, encodeURIComponent("?")),
+      isArn: isArnBucketName(bucket),
+      isDnsCompatible: isDnsCompatibleBucketName(bucket),
+      hasDot: bucket.indexOf(".") !== -1,
+      hasUpperCase: bucket.toLowerCase() !== bucket,
+    };
+    if (bucketTraits.size >= MAX_BUCKET_TRAITS) {
+      bucketTraits.clear();
+    }
+    bucketTraits.set(bucket, traits);
+  }
+  return traits;
+}
 
 const DOMAIN_PATTERN = /^[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]$/;
 const IP_ADDRESS_PATTERN = /(\d+\.){3}\d+/;

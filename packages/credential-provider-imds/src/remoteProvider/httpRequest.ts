@@ -39,6 +39,10 @@ export function httpRequest(options: RequestOptions): Promise<Buffer> {
       res.on("data", (chunk) => {
         chunks.push(chunk as Buffer);
       });
+      // A connection that breaks after the headers emits "error" and not "end".
+      res.on("error", (err) => {
+        reject(Object.assign(new ProviderError("Unable to read response from instance metadata service"), err));
+      });
       res.on("end", () => {
         resolve(Buffer.concat(chunks));
         req.destroy();

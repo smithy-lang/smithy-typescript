@@ -107,6 +107,29 @@ describe("httpRequest", () => {
       );
     });
 
+    it("when the connection breaks in the middle of the response", async () => {
+      const connectionError = Object.assign(new Error("aborted"), { code: "ECONNRESET" });
+      vi.mocked(request).mockImplementationOnce((() => {
+        const request = Object.assign(new EventEmitter(), {
+          destroy: vi.fn(),
+          end: vi.fn(),
+        });
+        const response = Object.assign(new EventEmitter(), { statusCode: 200 });
+        setTimeout(() => {
+          request.emit("response", response);
+          response.emit("data", Buffer.from("partial"));
+          response.emit("error", connectionError);
+        }, 50);
+        return request;
+      }) as any);
+
+      await expect(httpRequest({ hostname, path })).rejects.toMatchObject({
+        name: "ProviderError",
+        message: "Unable to read response from instance metadata service",
+        code: "ECONNRESET",
+      });
+    });
+
     describe("when request returns with statusCode < 200", () => {
       [100, 101, 103].forEach(errorOnStatusCode);
     });

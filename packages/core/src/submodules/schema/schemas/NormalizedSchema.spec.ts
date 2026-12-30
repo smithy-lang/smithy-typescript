@@ -245,6 +245,19 @@ describe(NormalizedSchema.name, () => {
       }
     });
 
+    it("returns the same member schemas object for a static structure", () => {
+      const members = ns.getMemberSchemas();
+      expect(Object.keys(members).length).toBeGreaterThan(0);
+      expect(ns.getMemberSchemas()).toBe(members);
+      expect(NormalizedSchema.of(schema).getMemberSchemas()).toBe(members);
+    });
+
+    it("returns an empty member schemas object for schemas that are not structures", () => {
+      expect(NormalizedSchema.of(List).getMemberSchemas()).toEqual({});
+      expect(NormalizedSchema.of(Map).getMemberSchemas()).toEqual({});
+      expect(NormalizedSchema.of("unit").getMemberSchemas()).toEqual({});
+    });
+
     it("can acquire structIterator on the unit schema type and its iteration is empty", () => {
       const iteration = Array.from(NormalizedSchema.of("unit").structIterator());
       expect(iteration.length).toBe(0);

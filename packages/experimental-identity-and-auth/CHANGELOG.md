@@ -1,5 +1,19 @@
 # Change Log
 
+## 0.8.3
+
+### Patch Changes
+
+- 736a4ef: pass the handler context to endpoint parameter resolution
+- Updated dependencies [8d5e968]
+- Updated dependencies [60b8056]
+- Updated dependencies [736a4ef]
+- Updated dependencies [0636e5e]
+- Updated dependencies [6cb9562]
+  - @smithy/core@3.44.0
+  - @smithy/types@4.22.0
+  - @smithy/signature-v4@5.8.0
+
 ## 0.8.2
 
 ### Patch Changes

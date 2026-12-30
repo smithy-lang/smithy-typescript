@@ -1,6 +1,8 @@
 // smithy-typescript generated code
 import { NumericValue } from "@smithy/core/serde";
 
+import { FacetName } from "./enums";
+
 /**
  * @public
  */
@@ -164,6 +166,21 @@ export interface HeartbeatEvent {
  */
 export interface HostPrefixOperationInput {
   AccountId: string | undefined;
+}
+
+/**
+ * @public
+ */
+export interface ListFacetsInput {
+  nextToken?: string | undefined;
+}
+
+/**
+ * @public
+ */
+export interface ListFacetsOutput {
+  nextToken?: string | undefined;
+  facets?: Partial<Record<FacetName, number>> | undefined;
 }
 
 /**
