@@ -18,7 +18,8 @@ export const streamCollector = (stream: Readable | IReadableStream | ReadableStr
   const nodeStream = stream as Readable & { _readableState?: { ended?: boolean } };
   // A stream that has pushed its end with nothing buffered, such as a HEAD response, only needs to end to free its socket.
   // CAUTION: _readableState is a Node internal. Without it, this falls through to the pipe below.
-  if (nodeStream.readableLength === 0 && nodeStream._readableState?.ended) {
+  // A stream that has already failed emits neither "end" nor "error" again, so it is left to the pipe below as well.
+  if (nodeStream.readableLength === 0 && nodeStream._readableState?.ended && !nodeStream.errored) {
     if (nodeStream.readableEnded) {
       return Promise.resolve(new Uint8Array());
     }
@@ -37,6 +38,10 @@ export const streamCollector = (stream: Readable | IReadableStream | ReadableStr
       collector.end();
       reject(err);
     });
+    if (nodeStream.errored) {
+      // "error" may have been emitted before the listener was attached, and is only emitted once.
+      reject(nodeStream.errored);
+    }
     collector.on("error", reject);
     collector.on("finish", function (this: Collector) {
       const bytes = concatBytes(this.bufferedBytes);
