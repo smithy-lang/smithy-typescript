@@ -36,7 +36,7 @@
   },
   "dependencies": {
     "@changesets/cli": "^3.0.0",
-    "glob": "^7.1.6",
+    "glob": "^14.0.6",
     "premove": "4.0.0"
   },
   "devDependencies": {
