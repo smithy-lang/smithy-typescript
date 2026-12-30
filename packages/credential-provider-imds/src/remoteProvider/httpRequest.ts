@@ -1,12 +1,15 @@
 import type { IncomingMessage, RequestOptions } from "node:http";
 import { ProviderError } from "@smithy/core/config";
 
-import { node_http } from "./node-http";
-
 /**
  * @internal
  */
-export function httpRequest(options: RequestOptions): Promise<Buffer> {
+export async function httpRequest(options: RequestOptions): Promise<Buffer> {
+  // Loaded on demand because importing node:http is slow, and most bundled applications never call this function.
+  // The default export is used so that runtime request interception works.
+  const http = await import("node:http");
+  const node_http = http.default ?? http;
+
   return new Promise((resolve, reject) => {
     const req = node_http.request({
       method: "GET",
