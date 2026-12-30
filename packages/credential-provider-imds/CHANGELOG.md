@@ -1,5 +1,12 @@
 # Change Log
 
+## 4.6.1
+
+### Patch Changes
+
+- 21cd685: reject when the connection to the metadata service breaks in the middle of a response
+- 03a7b6f: defer loading of node:http until a metadata request is made
+
 ## 4.6.0
 
 ### Minor Changes

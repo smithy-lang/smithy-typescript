@@ -1,5 +1,11 @@
 # Change Log
 
+## 4.14.3
+
+### Patch Changes
+
+- c9b38bf: avoid leasing closed HTTP/2 sessions and mark HEADERS frame errors as retryable
+
 ## 4.14.2
 
 ### Patch Changes
