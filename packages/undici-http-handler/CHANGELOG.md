@@ -1,5 +1,18 @@
 # Change Log
 
+## 3.2.6
+
+### Patch Changes
+
+- 736a4ef: keep the connection alive after HEAD requests
+- Updated dependencies [8d5e968]
+- Updated dependencies [60b8056]
+- Updated dependencies [736a4ef]
+- Updated dependencies [0636e5e]
+- Updated dependencies [6cb9562]
+  - @smithy/core@3.44.0
+  - @smithy/types@4.22.0
+
 ## 3.2.5
 
 ### Patch Changes
