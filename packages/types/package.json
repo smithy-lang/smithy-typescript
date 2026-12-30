@@ -37,11 +37,11 @@
     "test": "yarn g:tsc -p tsconfig.test.json"
   },
   "dependencies": {
-    "tslib": "^2.6.2"
+    "tslib": "^2.9.1"
   },
   "devDependencies": {
     "concurrently": "7.0.0",
-    "downlevel-dts": "0.10.1",
+    "downlevel-dts": "0.11.0",
     "premove": "4.0.0"
   },
   "engines": {
