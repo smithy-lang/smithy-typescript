@@ -51,7 +51,7 @@
     "@metcoder95/https-pem": "^1.0.0",
     "@smithy/node-http-handler": "workspace:^",
     "@types/node": "^18.11.9",
-    "concurrently": "7.0.0",
+    "concurrently": "10.1.0",
     "downlevel-dts": "0.10.1",
     "premove": "4.0.0"
   },

@@ -30,7 +30,7 @@
     "@smithy/snapshot-testing": "workspace:^",
     "@tsconfig/node20": "20.1.8",
     "@types/node": "^20.14.8",
-    "concurrently": "7.0.0",
+    "concurrently": "10.1.0",
     "downlevel-dts": "0.10.1",
     "premove": "4.0.0",
     "typescript": "~7.0.2",
