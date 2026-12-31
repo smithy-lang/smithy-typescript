@@ -76,7 +76,7 @@ export abstract class HttpBindingProtocol extends HttpProtocol {
       const [method, path, staticQuery] = operation;
       if (method) {
         request.method = method;
-        request.path = request.path === "/" ? path! : request.path + path!;
+        request.path = (request.path.endsWith("/") ? request.path.slice(0, -1) : request.path) + path!;
         for (const [key, value] of staticQuery) {
           query[key] = value;
         }
