@@ -1,4 +1,4 @@
-# `@smithy-typescript/server-apigateway`
+# `@smithy/server-apigateway`
 
 This package provides glue code to enable using a server SDK inside of
 API Gateway Lambda functions.
