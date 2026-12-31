@@ -49,6 +49,7 @@ export class NodeHttpHandler implements HttpHandler<NodeHttpHandlerOptions> {
   private configProvider: Promise<ResolvedNodeHttpHandlerConfig>;
   private socketWarningTimestamp = 0;
   private externalAgent = false;
+  private destroyGeneration = 0;
 
   // Node http handler is hard-coded to http/1.1: https://github.com/nodejs/node/blob/ff5664b83b89c55e4ab5d5f60068fb457f1f5872/lib/_http_server.js#L286
   public readonly metadata = { handlerProtocol: "http/1.1" };
@@ -140,6 +141,7 @@ or increase socketAcquisitionWarningTimeout=(millis) in the NodeHttpHandler conf
   }
 
   public destroy(): void {
+    this.destroyGeneration++;
     this.config?.httpAgent?.destroy();
     this.config?.httpsAgent?.destroy();
   }
@@ -148,6 +150,7 @@ or increase socketAcquisitionWarningTimeout=(millis) in the NodeHttpHandler conf
     request: HttpRequest,
     { abortSignal, requestTimeout }: HttpHandlerOptions = {}
   ): Promise<{ response: HttpResponse }> {
+    const destroyGeneration = this.destroyGeneration;
     if (!this.config) {
       this.config = await this.configProvider;
     }
@@ -159,6 +162,11 @@ or increase socketAcquisitionWarningTimeout=(millis) in the NodeHttpHandler conf
     const isSSL = request.protocol === "https:";
     if (!isSSL && !this.config.httpAgent) {
       this.config.httpAgent = await this.config.httpAgentProvider();
+    }
+
+    // A destroy during lazy initialization cancels this request, not later calls.
+    if (destroyGeneration !== this.destroyGeneration) {
+      throw buildAbortError({ reason: new Error("Request handler destroyed") });
     }
 
     return new Promise((_resolve, _reject) => {
@@ -268,7 +276,10 @@ or increase socketAcquisitionWarningTimeout=(millis) in the NodeHttpHandler conf
       });
 
       req.on("error", (err: Error) => {
-        if (NODEJS_TIMEOUT_ERROR_CODES.includes((err as any).code)) {
+        // Closing the handler is intentional; the resulting socket error must not trigger retries.
+        if (destroyGeneration !== this.destroyGeneration) {
+          reject(buildAbortError({ reason: err }));
+        } else if (NODEJS_TIMEOUT_ERROR_CODES.includes((err as any).code)) {
           reject(Object.assign(err, { name: "TimeoutError" }));
         } else {
           reject(err);

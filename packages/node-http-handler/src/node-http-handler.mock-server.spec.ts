@@ -133,6 +133,83 @@ describe("http", () => {
     expect(result).not.toBe(unclosed);
   });
 
+  it("does not mark a request interrupted by destroy() as retryable, and allows later requests", async () => {
+    const firstRequest = once(mockHttpServer, "request");
+    const nodeHttpHandler = new NodeHttpHandler();
+    const request = new HttpRequest({
+      hostname: "localhost",
+      method: "GET",
+      port: (mockHttpServer.address() as AddressInfo).port,
+      protocol: "http:",
+      path: "/",
+      headers: {},
+    });
+
+    try {
+      const pending = nodeHttpHandler.handle(request).then(
+        () => ({ name: "UnexpectedSuccess" }),
+        (error) => error
+      );
+      await firstRequest;
+      nodeHttpHandler.destroy();
+      expect(await pending).toMatchObject({ name: "AbortError" });
+
+      mockHttpServer.addListener("request", createResponseFunction({ statusCode: 200, headers: {}, body: "ok" }));
+      const { response } = await nodeHttpHandler.handle(request);
+      expect(await getResponseBody(response)).toEqual("ok");
+    } finally {
+      nodeHttpHandler.destroy();
+    }
+  });
+
+  it("cancels a request destroyed during lazy initialization without sending it", async () => {
+    const respond = vi.fn(createResponseFunction({ statusCode: 200, headers: {}, body: "ok" }));
+    mockHttpServer.addListener("request", respond);
+    const nodeHttpHandler = new NodeHttpHandler();
+    const request = new HttpRequest({
+      hostname: "localhost",
+      method: "GET",
+      port: (mockHttpServer.address() as AddressInfo).port,
+      protocol: "http:",
+      path: "/",
+      headers: {},
+    });
+
+    try {
+      const pending = nodeHttpHandler.handle(request);
+      nodeHttpHandler.destroy();
+      await expect(pending).rejects.toMatchObject({ name: "AbortError" });
+      expect(respond).not.toHaveBeenCalled();
+
+      const { response } = await nodeHttpHandler.handle(request);
+      expect(await getResponseBody(response)).toEqual("ok");
+      expect(respond).toHaveBeenCalledTimes(1);
+    } finally {
+      nodeHttpHandler.destroy();
+    }
+  });
+
+  it("preserves the timeout classification for a socket reset unrelated to destroy()", async () => {
+    mockHttpServer.addListener("request", (request) => request.socket.destroy());
+    const nodeHttpHandler = new NodeHttpHandler();
+    const request = new HttpRequest({
+      hostname: "localhost",
+      method: "GET",
+      port: (mockHttpServer.address() as AddressInfo).port,
+      protocol: "http:",
+      path: "/",
+      headers: {},
+    });
+    try {
+      await expect(nodeHttpHandler.handle(request)).rejects.toMatchObject({
+        name: "TimeoutError",
+        code: "ECONNRESET",
+      });
+    } finally {
+      nodeHttpHandler.destroy();
+    }
+  });
+
   [
     { name: "buffer", body: Buffer.from("Buffering🚀") },
     { name: "uint8Array", body: Uint8Array.from(Buffer.from("uint8Array 🚀")) },
