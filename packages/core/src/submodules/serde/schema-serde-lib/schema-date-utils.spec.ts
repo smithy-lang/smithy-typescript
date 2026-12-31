@@ -85,6 +85,15 @@ describe("_parseRfc3339DateTimeWithOffset", () => {
     expect(_parseRfc3339DateTimeWithOffset("2023-12-25T12:00:00.123Z")).toEqual(new Date("2023-12-25T12:00:00.123Z"));
   });
 
+  it.each([
+    ["2024-12-31T23:59:59.999999Z", "2025-01-01T00:00:00.000Z"],
+    ["2024-12-31T23:59:59.999999+01:00", "2024-12-31T23:00:00.000Z"],
+    ["2016-12-31T23:59:60Z", "2017-01-01T00:00:00.000Z"],
+    ["0099-12-31T23:59:60Z", "0100-01-01T00:00:00.000Z"],
+  ])("should carry %s into the next year", (value, expected) => {
+    expect(_parseRfc3339DateTimeWithOffset(value)).toEqual(new Date(expected));
+  });
+
   it("should return undefined for null/undefined", () => {
     expect(_parseRfc3339DateTimeWithOffset(null)).toBeUndefined();
     expect(_parseRfc3339DateTimeWithOffset(undefined)).toBeUndefined();
@@ -111,6 +120,15 @@ describe("_parseRfc7231DateTime", () => {
     expect(_parseRfc7231DateTime("Monday, 31-Dec-77 23:59:30 GMT")).toEqual(
       new Date(3408220800000 - 100 * year - 25 * day - 30 * second)
     );
+  });
+
+  it.each([
+    "Sat, 31 Dec 2016 23:59:60 GMT",
+    "Sat, 31 Dec 2016 23:59:59.9999 GMT",
+    "Saturday, 31-Dec-16 23:59:60 GMT",
+    "Sat Dec 31 23:59:60 2016",
+  ])("should carry %s into the next year", (value) => {
+    expect(_parseRfc7231DateTime(value)).toEqual(new Date("2017-01-01T00:00:00.000Z"));
   });
 
   it("should parse asctime timestamps", () => {

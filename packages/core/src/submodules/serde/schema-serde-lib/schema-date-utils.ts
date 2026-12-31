@@ -80,18 +80,7 @@ export const _parseRfc3339DateTimeWithOffset = (value: unknown): Date | undefine
   range(minutes, 0, 59);
   range(seconds, 0, 60); // leap second
 
-  const date = new Date(
-    Date.UTC(
-      Number(yearStr),
-      Number(monthStr) - 1,
-      Number(dayStr),
-      Number(hours),
-      Number(minutes),
-      Number(seconds),
-      Number(ms) ? Math.round(parseFloat(`0.${ms}`) * 1000) : 0
-    )
-  );
-  date.setUTCFullYear(Number(yearStr));
+  const date = utcDate(yearStr, Number(monthStr) - 1, dayStr, hours, minutes, seconds, ms);
 
   if (offsetStr.toUpperCase() != "Z") {
     const [, sign, offsetH, offsetM] = /([+-])(\d\d):(\d\d)/.exec(offsetStr) || [void 0, "+", 0, 0];
@@ -153,26 +142,41 @@ export const _parseRfc7231DateTime = (value: unknown): Date | undefined => {
   }
 
   if (year && second) {
-    const timestamp = Date.UTC(
-      Number(year),
-      months.indexOf(month),
-      Number(day),
-      Number(hour),
-      Number(minute),
-      Number(second),
-      fraction ? Math.round(parseFloat(`0.${fraction}`) * 1000) : 0
-    );
     range(day, 1, 31);
     range(hour, 0, 23);
     range(minute, 0, 59);
     range(second, 0, 60); // leap second
-    const date = new Date(timestamp);
-    date.setUTCFullYear(Number(year));
-    return date;
+    return utcDate(year, months.indexOf(month), day, hour, minute, second, fraction);
   }
 
   throw new TypeError(`Invalid RFC7231 date-time value ${value}.`);
 };
+
+/**
+ * Date.UTC reads years 0 to 99 as 1900 to 1999, so the year is set separately.
+ * It has to be set before the time: a leap second or a fraction that rounds up can carry into the next year.
+ *
+ * @internal
+ */
+function utcDate(
+  year: string,
+  monthIndex: number,
+  day: string,
+  hour: string,
+  minute: string,
+  second: string,
+  fraction: string | undefined
+): Date {
+  const date = new Date(0);
+  date.setUTCFullYear(Number(year), monthIndex, Number(day));
+  date.setUTCHours(
+    Number(hour),
+    Number(minute),
+    Number(second),
+    fraction ? Math.round(parseFloat(`0.${fraction}`) * 1000) : 0
+  );
+  return date;
+}
 
 /**
  * @internal
