@@ -32,6 +32,14 @@ export interface DefaultRateLimiterOptions {
    * @defaultValue 0.8
    */
   smooth?: number;
+  /**
+   * Source of the current time in milliseconds, read through its `now()` method.
+   * The limiter only subtracts one reading from another, so a clock that is never
+   * set back, such as `performance`, keeps a step of the system clock from being
+   * read as negative elapsed time.
+   * @defaultValue Date
+   */
+  clock?: { now(): number };
 }
 
 /**
@@ -51,6 +59,7 @@ export class DefaultRateLimiter implements RateLimiter {
   private readonly minFillRate: number;
   private readonly scaleConstant: number;
   private readonly smooth: number;
+  private readonly clock: { now(): number };
 
   /**
    * Whether adaptive retry rate limiting is active.
@@ -83,9 +92,10 @@ export class DefaultRateLimiter implements RateLimiter {
    */
   private lastThrottleTime: number;
   /**
-   * Timestamp in seconds of the last token bucket refill.
+   * Timestamp in seconds of the last token bucket refill, or `undefined` before the first refill.
+   * Not `0`, because a clock may read 0.
    */
-  private lastTimestamp = 0;
+  private lastTimestamp: number | undefined = undefined;
   /**
    * The time bucket (in seconds) used for measuring the send rate.
    */
@@ -106,6 +116,7 @@ export class DefaultRateLimiter implements RateLimiter {
     this.minFillRate = options?.minFillRate ?? 0.5;
     this.scaleConstant = options?.scaleConstant ?? 0.4;
     this.smooth = options?.smooth ?? 0.8;
+    this.clock = options?.clock ?? Date;
 
     this.lastThrottleTime = this.getCurrentTimeInSeconds();
     this.lastTxRateBucket = Math.floor(this.getCurrentTimeInSeconds());
@@ -147,7 +158,7 @@ export class DefaultRateLimiter implements RateLimiter {
   }
 
   private getCurrentTimeInSeconds() {
-    return Date.now() / 1000;
+    return this.clock.now() / 1000;
   }
 
   private async acquireTokenBucket(amount: number) {
@@ -168,7 +179,7 @@ export class DefaultRateLimiter implements RateLimiter {
 
   private refillTokenBucket() {
     const timestamp = this.getCurrentTimeInSeconds();
-    if (!this.lastTimestamp) {
+    if (this.lastTimestamp === undefined) {
       this.lastTimestamp = timestamp;
       return;
     }
